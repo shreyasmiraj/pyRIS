@@ -82,8 +82,8 @@ def test_the_main_machine_of_another_computer_is_read_as_well(elsewhere):
 def test_without_the_folder_pyris_has_no_setup_of_the_lab(elsewhere, monkeypatch):
     shutil.rmtree(elsewhere / config.OWN_SETUPS)
     monkeypatch.setattr(brainmap, "KELLER", elsewhere / config.OWN_SETUPS / "brain-map")
-    monkeypatch.setattr(drivers, "DEVICE_FOLDER", elsewhere / "devices")
     shutil.copytree(config.Path(__file__).parents[1] / "devices", elsewhere / "devices")
+    monkeypatch.setattr(drivers, "DEVICE_FOLDER", elsewhere / "devices")  # last: a thread of an earlier test may ask, and a half copied folder would be kept
     assert not rigs.rigs() and not machines.rooms() and not brainmap.region_sets()
     assert brainmap.places_of(brainmap.FOURTEEN) == brainmap.places_of("") == []
     assert not [d for d in drivers.devices().values() if d.id.startswith("signal-")] and "ni-pcie-6363" in drivers.devices()
