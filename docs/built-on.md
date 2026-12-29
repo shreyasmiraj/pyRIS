@@ -140,4 +140,4 @@ Programs that were read to understand a device, without taking code: Micro-Manag
 
 ## Is something missing?
 
-If your work is in pyRIS and not on this page, or if you would like another paper to be cited, please [open an issue](https://github.com/KellerLabFMI/pyRIS/issues).
+If your work is in pyRIS and not on this page, or if you would like another paper to be cited, please [open an issue](https://github.com/shreyasmiraj/pyRIS/issues).

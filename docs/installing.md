@@ -17,7 +17,7 @@ To try pyRIS with simulated devices, [Getting started](getting-started.md) is al
 This is the way with git and uv, on a command line. Windows also has [an installer](installer.md), which needs neither. It is offered with the first release.
 
 ```
-git clone https://github.com/KellerLabFMI/pyRIS
+git clone https://github.com/shreyasmiraj/pyRIS
 cd pyRIS
 uv sync --extra camera-pco --extra behaviour-camera
 ```

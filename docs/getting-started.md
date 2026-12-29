@@ -12,7 +12,7 @@ flowchart LR
 You need [git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/), a program that fetches Python and all packages for you. Then, on the command line:
 
 ```
-git clone https://github.com/KellerLabFMI/pyRIS
+git clone https://github.com/shreyasmiraj/pyRIS
 cd pyRIS
 uv sync
 ```

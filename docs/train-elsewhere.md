@@ -11,7 +11,7 @@ No particular cloud service is needed, only Linux or Windows with an NVIDIA grap
 3. **Train there.** In its terminal, with [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html) installed:
 
    ```
-   git clone https://github.com/KellerLabFMI/pyRIS
+   git clone https://github.com/shreyasmiraj/pyRIS
    micromamba create -n quests -c conda-forge --override-channels python=3.11 "deeplabcut>=3.0" cellpose=3.1 "pytorch=2.5.*=cuda126*" onnx onnxruntime h5py timm
    micromamba run -n quests python pyRIS/tools/quests/trainer.py quests_answers.zip
    ```

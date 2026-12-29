@@ -4,7 +4,7 @@ The installer brings pyRIS with its own Python and all packages: no uv, no git, 
 newer, 64 bit. It runs as fast as a pyRIS that was [installed with uv](installing.md#install-pyris); only its first start takes some seconds longer.
 
 1. Install the drivers of your devices: the last column of [these tables](installing.md#what-each-device-needs). The installer brings no drivers.
-2. Download `pyRIS-<version>-setup.exe` from the [releases](https://github.com/KellerLabFMI/pyRIS/releases).
+2. Download `pyRIS-<version>-setup.exe` from the [releases](https://github.com/shreyasmiraj/pyRIS/releases).
 3. Open it. [Windows warns](#windows-warns); see below.
 4. Choose for whom it is, and the folder. `C:\pyRIS` is a good place: everybody who works at the setup must be able to write there, so do not take `Program Files`.
 5. Tick the [packages of makers](#packages-of-makers) that your devices need.
@@ -21,7 +21,7 @@ The installer has no digital signature yet. So Windows does not know who made it
 | *Do you want to allow this app from an unknown publisher to make changes to your device?* | comes only if you install for all users. **Yes** |
 | *Smart App Control blocked an app* (some computers with Windows 11), or your IT department blocks it | it cannot be allowed for one program. [Install pyRIS with uv](installing.md#install-pyris), or ask your IT department |
 
-Do this only with a file from the releases of `KellerLabFMI/pyRIS`. To be sure that it is the right one, compare its checksum with the one that stands in the
+Do this only with a file from the releases of `shreyasmiraj/pyRIS`. To be sure that it is the right one, compare its checksum with the one that stands in the
 release. In PowerShell:
 
 ```

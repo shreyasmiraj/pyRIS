@@ -57,7 +57,7 @@ pyRIS is made for laboratories that record from the brain, with the setups they 
 You need [git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/), and no hardware.
 
 ```
-git clone https://github.com/KellerLabFMI/pyRIS
+git clone https://github.com/shreyasmiraj/pyRIS
 cd pyRIS
 uv sync
 uv run pyris
