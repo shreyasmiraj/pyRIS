@@ -69,7 +69,7 @@ Several profiles, a theme of your own, and taking your settings to another compu
 
 None of this changes the files. It is only for your eyes.
 
-- **Colour:** each channel has one, such as green for ch525. Two-photon setups begin with grey images; while two grey channels lie on top of each other, they have the colour of their wavelength. The button beside the histogram changes it. For a colour of your own type its hex code (`#ff8800`) under the list and press Enter, or pick it with *Other colour…*. It is the same in live view, recording and data viewer.
+- **Colour:** each channel has one, such as green for ch525. A setup can begin in grey instead, with `channel_colors: {ch525: grey, ch610: grey}` under `display` in its `rig.yaml`; a colour that you have chosen stays. While grey channels lie on top of each other, they have the colour of their wavelength. The button beside the histogram changes it. For a colour of your own type its hex code (`#ff8800`) under the list and press Enter, or pick it with *Other colour…*. It is the same in live view, recording and data viewer.
 - **Limits:** drag the two edges on the histogram for black and white.
 - **Gamma:** drag the handle on the curve between them. Up brightens the dark parts. A double click makes the curve straight again.
 - **Magnifier:** the histogram shows all possible values. The magnifier zooms it to your limits, which helps if they are close together.
