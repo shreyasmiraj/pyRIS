@@ -5,16 +5,25 @@ repo=${GITHUB_REPOSITORY:?}
 commit=$1
 work=$(mktemp -d)
 
-# The merge queue tests the very commit that becomes master.
+# A merge queue tests the very commit that becomes master. Without one, the tests were started by hand for the last commit of the branch, the second parent.
 run=$(gh api "repos/$repo/actions/workflows/tests.yml/runs?event=merge_group&head_sha=$commit" --jq '.workflow_runs[0].id // empty')
+if [[ -z "$run" ]]; then
+  branch=$(gh api "repos/$repo/commits/$commit" --jq '.parents[1].sha // empty')
+  if [[ -n "$branch" ]]; then
+    run=$(gh api "repos/$repo/actions/workflows/tests.yml/runs?event=workflow_dispatch&status=success&head_sha=$branch" --jq '.workflow_runs[0].id // empty')
+  fi
+fi
 pull=$(gh api "repos/$repo/commits/$commit/pulls" --jq '.[0].number // empty')
 if [[ -z "$run" || -z "$pull" ]] || ! gh run download "$run" --repo "$repo" --name speed --dir "$work"; then
   echo "::error::No speed was measured for $commit (run: ${run:-none}, pull request: ${pull:-none})."
   exit 1
 fi
 
-git fetch --quiet origin speed-history
-git worktree add --quiet --detach "$work/history" FETCH_HEAD
+if git fetch --quiet origin speed-history; then
+  git worktree add --quiet --detach "$work/history" FETCH_HEAD
+else  # the first time
+  git worktree add --quiet --orphan -b speed-history "$work/history"
+fi
 python3 tools/speed_note.py "$work/speed.json" --pull "$pull" --commit "$commit" --date "$(git show -s --format=%cs "$commit")" \
   --history "$work/history" --comment "$work/comment.md"
 
@@ -22,7 +31,7 @@ cd "$work/history"
 git add history.csv README.md
 if ! git diff --cached --quiet; then
   git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Speed of #$pull"
-  git push --quiet origin HEAD:speed-history
+  git push --quiet origin HEAD:refs/heads/speed-history
 fi
 printf '\n[Run](https://github.com/%s/actions/runs/%s)\n' "$repo" "$run" >> "$work/comment.md"
 gh api "repos/$repo/issues/$pull/comments" -F body=@"$work/comment.md" --jq .html_url
