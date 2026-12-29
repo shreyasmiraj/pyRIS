@@ -1,9 +1,0 @@
-name: NI board, copies of the stimulation lines
-what: Shows and saves the pulses of the stimulation beside the body parts of the behaviour camera. They come from the Main computer through a T junction
-kind: pulse_in
-driver: ni
-automatic: false
-settings: {}
-limits:
-  - "A digital input sees a pulse only from 2.2 V on."
-  - "Without port0 of an X or M Series board, a short pulse between two looks is missed."

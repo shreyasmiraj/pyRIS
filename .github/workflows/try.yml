@@ -1,0 +1,9 @@
+on: {push: {branches: [try-replace]}}
+permissions: {contents: read}
+jobs:
+  try:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python try.py

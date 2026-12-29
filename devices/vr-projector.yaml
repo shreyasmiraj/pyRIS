@@ -1,9 +1,0 @@
-name: Projector for the toroidal screen
-what: A projector whose picture a spherical mirror throws onto the toroidal screen of the virtual reality
-kind: vr_screen
-driver: projector
-automatic: false
-settings: {}
-limits:
-  - "It keeps the resolution and rate that Windows has set."
-  - "For the true time of a picture put a photodiode at the screen."

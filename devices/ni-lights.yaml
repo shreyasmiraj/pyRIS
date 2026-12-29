@@ -1,8 +1,0 @@
-name: NI board, lights in turn
-what: Any NI board with clocked analog outputs, to switch the lasers of a fibre photometry one after the other
-kind: modulation
-driver: ni
-automatic: false
-settings: {}
-limits:
-  - "The light is off and on, with one voltage for on: no steps between."
