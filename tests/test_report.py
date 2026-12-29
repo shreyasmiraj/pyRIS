@@ -40,7 +40,8 @@ def nobody(monkeypatch):
     ("USB VID_1313&PID_8070&MI_00#7&1a2b&0", "USB VID_1313&PID_8070"),
     # what helps to find the error stays
     ("DAQmx error -200088, 0x80070005, 0.1234567 s", None), ("rig1-wf-2c and rig4-2p-aux", None), ("MCM5000 on COM4, 9.76 us", None),
-    (report.VERSION + "c2c0906712", None), (report.VERSION + "1234567890", None), ("rate 100.5 / 50 Hz, PySide6 6.7.3", None), ("see https://github.com/KellerLabFMI/pyRIS/issues/1", None)])
+    (report.VERSION + "c2c0906712", None), (report.VERSION + "1234567890", None), ("rate 100.5 / 50 Hz, PySide6 6.7.3", None), ("see https://github.com/KellerLabFMI/pyRIS/issues/1", None),
+    ("see https://github.com/shreyasmiraj/pyRIS/issues/1", None)])
 def test_what_is_taken_out(text, left):
     once = report.clean(text, {"Zelda7", "3", "error"})
     assert once == (text if left is None else left)
@@ -112,7 +113,7 @@ def test_the_link_has_all_of_the_text_and_is_never_too_long(log):
     r = report.of_problems([text], log)
     assert not report.too_long(r.title, r.text) and r.text.count("```") % 2 == 0
     parts = urlsplit(report.link(r.title, r.text))
-    assert parts.netloc == "github.com" and parts.path == "/KellerLabFMI/pyRIS/issues/new"
+    assert parts.netloc == "github.com" and parts.path == "/shreyasmiraj/pyRIS/issues/new"
     assert parse_qs(parts.query) == {"title": [r.title], "body": [r.text]}
     assert report.too_long("t", "%" * 8000) > 1000
 

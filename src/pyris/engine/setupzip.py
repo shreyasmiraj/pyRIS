@@ -362,7 +362,7 @@ def _optics(data: dict, hide) -> tuple[dict, list]:
 def write_zip(bundle: Bundle, file: Path) -> None:
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(ABOUT, "# Setups for pyRIS, https://github.com/KellerLabFMI/pyRIS. To use them: start window, Share setups, Import setups.\n"
+        z.writestr(ABOUT, "# Setups for pyRIS, https://github.com/shreyasmiraj/pyRIS. To use them: start window, Share setups, Import setups.\n"
                    + yaml.safe_dump({"pyris_setups": 1, "setups": bundle.setups, "to_enter": bundle.missing}, sort_keys=False))
         for name in (*([LAB] if bundle.lab else []), *bundle.files):
             z.writestr(name, bundle.text(name))

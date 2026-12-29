@@ -11,8 +11,8 @@ AppName=pyRIS
 AppVersion={#Number}
 AppVerName=pyRIS {#Number}
 AppPublisher=The authors of pyRIS
-AppPublisherURL=https://github.com/KellerLabFMI/pyRIS
-AppSupportURL=https://github.com/KellerLabFMI/pyRIS/issues
+AppPublisherURL=https://github.com/shreyasmiraj/pyRIS
+AppSupportURL=https://github.com/shreyasmiraj/pyRIS/issues
 LicenseFile=..\LICENSE
 ; Not "Program Files": pyRIS keeps its settings, users and logs in its folder, for all who work at the setup
 DefaultDirName={sd}\pyRIS

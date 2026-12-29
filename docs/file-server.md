@@ -12,7 +12,7 @@ pyRIS runs without a file server. With one, everybody finds the same profiles on
 - **Each person can change only their own.** If a Windows account may not write the folder of a user, pyRIS says so when that user is chosen. The profiles can be opened, and what is changed holds until pyRIS is closed, or is saved as a copy.
 - **Nothing waits for the server.** pyRIS works with the copy on its own computer. A folder that is refused, or a server that is away, never stops a recording or the closing of the program.
 
-These rights are the real protection: without them everybody can change everybody's profiles. A lab can also switch on a [PIN for users](window.md#pin). It works without rights on the server, but it only prevents mistakes.
+These rights are the real protection: without them everybody can change everybody's profiles. A lab can also switch on a [PIN for users](users.md#pin). It works without rights on the server, but it only prevents mistakes.
 
 ## For the IT team
 
@@ -27,7 +27,7 @@ You need only those that the lab wants to use. All must exist, because pyRIS nev
 | Users and their profiles | `user_folder` | everybody | **each person only in their own subfolder** |
 | Stack IDs (running numbers) | `stack_id_folder` | everybody | everybody who records. No clean-up may ever delete files here: their numbers would be given out again |
 | Notes about recordings | `notes_folder` | everybody | everybody who records |
-| Places of the mice (two-photon) | `mouse_folder` | everybody | everybody who records |
+| Subject folder: places of the animals (two-photon) | `mouse_folder` | everybody | everybody who records |
 | Quests (labelling images) | `quest_folder` | everybody | everybody who takes part |
 | Backup of the recordings | `storage_path` | everybody | everybody who records |
 | lab-config (private settings of the lab) | chosen in the start window | everybody | only those who look after the setups. pyRIS can also [accept only what they signed](signed-lab-config.md) |
@@ -111,7 +111,7 @@ The server knows only Windows accounts, not users of pyRIS.
 | At the setup | What the server can do | What to use |
 |---|---|---|
 | each person signs in to Windows | each writes only in their own folder | the rights above |
-| all use one account of the setup | it cannot tell the people apart | that account needs Modify in all folders of the users. Everybody can then change all profiles. Against mistakes the lab can switch on a [PIN](window.md#pin) |
+| all use one account of the setup | it cannot tell the people apart | that account needs Modify in all folders of the users. Everybody can then change all profiles. Against mistakes the lab can switch on a [PIN](users.md#pin) |
 
 If only some people have accounts of their own, give Modify in the folders of the others to the account of the setup.
 
@@ -125,11 +125,11 @@ Several accounts can each have a pyRIS of their own on the same computer.
 - **What belongs to the setup is not shared by itself.** Calibrations of galvos and optics, settings made without a user, answers of the first checks of a device and a setup made in the start window are in the folder of each pyRIS. After a calibration in one account, the others still have the old one.
 
   So one pyRIS for all accounts is the better choice: a folder such as `D:\pyRIS` in which all of them may write (Modify), and a shortcut to it for each account.
-- **Laser power** (two-photon): with a pyRIS for each account, enter the same folder for the measurements in `power_meter: {folder: D:\laser_power}` of the [private settings](setups-and-devices.md#private-settings). Otherwise each account knows only its own measurements.
+- **Laser power** (two-photon): with a pyRIS for each account, enter the same folder for the measurements in `power_meter: {folder: D:\laser_power}` of the [private settings](lab-config.md). Otherwise each account knows only its own measurements.
 
 ## Check it
 
-1. Enter the folder as `user_folder` in `lab.yaml` of your [private settings](setups-and-devices.md#private-settings).
+1. Enter the folder as `user_folder` in `lab.yaml` of your [private settings](lab-config.md).
 2. Sign in as one person, start pyRIS and make a user. The start window has to say *Profiles are the same as on the NAS*.
 3. Sign in as another person and choose the first user. pyRIS has to say that this Windows account may only read the folder.
 4. Look at the server: each user has a folder, and its owner is the right account.

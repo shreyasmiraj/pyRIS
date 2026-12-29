@@ -18,7 +18,7 @@ import performance
 
 FIELDS = ["date", "pull request", "commit", "fixed version", "measurement", "unit", "before", "now", "fixed"]
 SHOWN = 50  # merges in the tables of README.md
-HISTORY = "https://github.com/KellerLabFMI/pyRIS/tree/speed-history"
+HISTORY = "https://github.com/shreyasmiraj/pyRIS/tree/speed-history"
 
 
 def comment(result: dict) -> str:
