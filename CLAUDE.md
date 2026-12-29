@@ -1,6 +1,7 @@
 # pyRIS
 
-Acquisition software for all imaging setups of the lab (repository KellerLabFMI/pyRIS, package `pyris`). The widefield,
+Acquisition software for neural and behaviour recordings, for any lab (repository shreyasmiraj/pyRIS, package `pyris`). It began in the
+Keller lab as KellerLabFMI/pyRIS, which serves that lab's own setups; see "For our lab or for everybody". The widefield,
 the two-photon and the fiber photometry engine work with simulated devices (`keller-lab-setups/rigs/*/TODO.md`).
 Design and decisions: `docs/specification.md`. Read the relevant section before changing a module.
 
@@ -47,6 +48,34 @@ Design and decisions: `docs/specification.md`. Read the relevant section before 
   project, the file, its copyright and its licence at its top, and keeps the notice that its licence asks for. Only code whose licence fits the
   GPL-3.0 may be taken over; the maker's libraries of a device are installed, never copied into git.
 
+## For our lab or for everybody
+
+This repository is the pyRIS for every lab: what is useful to other labs is developed here. KellerLabFMI/pyRIS, from which it is a fork, serves
+the setups of the Keller lab ("our lab" below). Commits from there are taken over only after a look at what they remove: a function that is
+taken out there, because no setup of our lab uses it, stays here.
+
+Decide this for every change, before writing code and again before a merge, also when the request
+only speaks of our lab. The pull request says which it is.
+
+| The change | Where it goes |
+|---|---|
+| Is only about a setup of the Keller lab: its devices, wiring, start values, names, to-do list | `keller-lab-setups/`, not the program |
+| Has something private in it | The private part goes to the lab's private repository (see "Nothing private" above), the rest where this table puts it |
+| Could be useful to other labs or users: a function, a device, a page, a correction | The program, done properly: no name, value or habit of our lab in the code, a setting for what differs between labs, tests, and its page in `docs/` |
+
+One request can be several of these: divide it. If you are not sure whether others could use it, treat it as useful to others.
+
+- **What our lab decides for itself does not take anything away from others.** If our lab does not want a function, or wants it to work in
+  another way, that becomes a setting; the function stays, with its tests and its page in `docs/`. That setting is off by default.
+  Our choice is entered for our setups only: in the `rig.yaml` of a setup in `keller-lab-setups/`, or, for all setups at once, in
+  `pyris/rigs/lab.yaml` of the lab's private repository.
+- Example: our lab does not want a PIN for user profiles. Right: a setting for it, off by default, which another lab can switch on.
+  Wrong: taking the PIN out of pyRIS.
+- "Remove this" from somebody in our lab means: off for us. Take a function out for everybody only if the user says so in clear words after
+  you have named the choice of a setting, and list it under "Removed for everybody" in the pull request.
+- This does not hold for safeguards and for the rule that raw data come first: no setting switches those off for the convenience of one
+  lab. It also does not ask you to keep faulty code, or old names and formats of pyRIS itself.
+
 ## Working in parallel
 
 The open issues and draft pull requests on GitHub are the work plan. `master` will be renamed to `main`: if there is no `master` any more,
@@ -59,14 +88,14 @@ read `main` wherever this file says `master`.
 - Before starting: open or claim an issue that says what will change and which files or modules it touches.
 - On the first day: push a branch and open a draft pull request that links the issue. No direct commits to `master`.
 - **No merge to `master` before all tests have passed on Windows and on Linux**, on the last commit of the branch and with the present
-  `master` merged into it. This holds for everybody: people, Claude and other agents, small changes too. GitHub runs them once, at the merge:
-  "Merge when ready" puts the pull request into the merge queue, where it is joined with the newest `master`, tested ("All tests on
-  Windows", "All tests on Linux", "Speed against master"), and merged only if all pass. The tests run in parts at the same
-  time (`tools/part_of_tests.py`); the check passes only if every part did. Only on the user's word. Nothing is run for the pull request itself, so
-  test it on a Windows PC before (`uv run --locked --extra digitizer-ni-flexrio --extra behaviour-camera pytest`, the whole suite), and mark it ready only when it is meant to be merged.
+  `master` merged into it. This holds for everybody: people, Claude and other agents, small changes too. This repository has no merge queue, so
+  nothing starts the tests by itself and nothing stops a merge without them: start them by hand for the branch (Actions, Tests, Run workflow; Actions
+  must be switched on in this repository) and merge only if "All tests on Windows", "All tests on Linux" and "Speed" have passed. The tests run
+  in parts at the same time (`tools/part_of_tests.py`); the check passes only if every part did. Only on the user's word. Where Actions is off,
+  run them on a Windows PC and on Linux (`uv run --locked --extra digitizer-ni-flexrio --extra behaviour-camera pytest`, the whole suite), and mark it ready only when it is meant to be merged.
   A failed, skipped or unfinished run is not a pass: find the cause, or open an issue and ask the user. Never switch a test off to
   get a merge. The pull request says what was run and what was not (hardware, FPGA bitfiles).
-- **Much slower than `master` is not merged without a review by a person.** "Speed against master" (`tools/performance.py`) fails if something
+- **Much slower than `master` is not merged without a review by a person.** "Speed" (`tools/performance.py`) fails if something
   that it measures (opening windows and pages, live view, memory, what keeps up with a recording, the data viewer and finished files) got worse by more
   than a quarter. A new module, a driver that has to keep up with a recording, a new window or a new calculation that users wait for gets a
   measurement there, on a setup of its own (`_made`), also if no rig of the lab has it. Then tell the user what got slower and why, and change it,
