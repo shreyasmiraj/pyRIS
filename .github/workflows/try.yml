@@ -3,7 +3,10 @@ permissions: {contents: read}
 jobs:
   try:
     runs-on: windows-2022
-    timeout-minutes: 5
+    timeout-minutes: 15
+    strategy: {fail-fast: false, matrix: {load: [0, 2, 4, 6]}}
     steps:
       - uses: actions/checkout@v7
-      - run: python try.py
+      - run: pipx install uv
+      - run: uv sync --locked --extra digitizer-ni-flexrio --extra behaviour-camera --extra human-fmri-eeg --extra other-file-formats
+      - run: uv run --no-sync python try.py ${{ matrix.load }}

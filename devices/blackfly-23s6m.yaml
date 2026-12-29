@@ -1,0 +1,14 @@
+name: FLIR (Point Grey) Blackfly BFLY-U3-23S6M
+what: USB 3 camera for the face or the behaviour of the mouse, 1920 x 1200, at most 41 images per second, without a trigger input in use
+kind: behaviour_camera
+driver: imaqdx
+match: BFLY-U3-23S6M
+automatic: false
+settings: {}
+details:
+  Connection: "USB 3"
+  Software: "NI-IMAQdx (NI Vision Acquisition Software)"
+limits:
+  - "Size, rate and kind of its images are set in NI MAX, not in pyRIS. Only 8-bit mono, YUY2 or UYVY."
+  - "It times itself, at the rate that is set. For the true time of each image record its exposure output with the auxiliary recorder."
+  - "Only one program at a time can use the camera: close that of its maker."

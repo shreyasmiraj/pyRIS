@@ -1,0 +1,11 @@
+name: NI PCIe-6363, LEDs of the Main
+what: "On a Listener: switches one or two LEDs of the Main with the exposures of its camera, by the four counters of the board. The stimulation, the inputs and the analog outputs of the same board stay free"
+kind: led_switch
+driver: ni
+match: PCIe-6363
+automatic: false
+settings: {}
+limits:
+  - "At most two LEDs, in turn."
+  - "It uses all four counters of the board, so no counter is left for valves or pulses."
+  - "Nothing may be plugged into PFI12 and PFI13: they give pulses."

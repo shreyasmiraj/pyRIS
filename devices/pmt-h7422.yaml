@@ -1,0 +1,14 @@
+name: Hamamatsu H7422 PMTs
+what: "Two PMTs, with gain and on/off on an NI board"
+kind: detector
+driver: ni_pmt
+automatic: false
+settings:
+  detector:
+    volts_at_100: 1.0  # as Iris (PMT_HV.vi): 50 % is 0.5 V
+    max_percent: 90.0  # 0.9 V, the highest control voltage; Iris does not go above it either
+details:
+  Highest gain: "control voltage 0.9 V, which is 90 %"
+limits:
+  - "Gain and on/off need two analog outputs and a digital line of an NI board."
+  - "Too much light can damage a PMT: pyRIS cannot protect it from room light."

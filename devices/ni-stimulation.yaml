@@ -1,0 +1,8 @@
+name: NI board, stimulation lines
+what: Any NI board with a hardware-timed port0 or analog outputs, for the triggers and waves of the Stimulation page of the auxiliary recorder
+kind: pulse_out
+driver: ni
+automatic: false
+settings: {}
+limits:
+  - "Digital pulses all come from one clock: valves on port0 of the same board cannot be used with them."
