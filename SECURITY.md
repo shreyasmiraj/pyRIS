@@ -4,7 +4,7 @@
 
 Found something that could let somebody harm a computer, its data or the hardware of a setup? Please report it privately, not in an issue:
 
-**[Report a vulnerability](https://github.com/KellerLabFMI/pyRIS/security/advisories/new)** (you need a GitHub account)
+**[Report a vulnerability](https://github.com/shreyasmiraj/pyRIS/security/advisories/new)** (you need a GitHub account)
 
 Only you and the maintainers of pyRIS can read the report. Say what can happen, how to make it happen, and which version of pyRIS you have.
 *Report…* inside pyRIS is for ordinary errors: what it sends is an issue that everybody can read.

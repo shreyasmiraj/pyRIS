@@ -21,7 +21,7 @@ from urllib.parse import quote
 from . import added, lab_shared, lab_signing, users
 from .config import REPO_ROOT, private_folder, read_yaml, setup_id
 
-NEW_ISSUE = "https://github.com/KellerLabFMI/pyRIS/issues/new"
+NEW_ISSUE = "https://github.com/shreyasmiraj/pyRIS/issues/new"
 # GitHub refuses a link of more than about 8,200 characters. Whoever is not signed in comes to the page to sign in first, which has the link in its own,
 # with every % written as %25: from about 8,000 of those on, GitHub forgets the text (tried on 2026-12-26). Windows itself opens links of 12,000.
 LONGEST = 7000
@@ -50,7 +50,7 @@ SEP = r"(?:\\{1,2}|/)"
 REST = r"[^\"'`<>|*?\n,;:()\[\]]*"  # to the end of the path or later: a folder can have spaces in its name, and rather too much goes than too little
 _RULES = [(re.compile(rule), put) for rule, put in (
     (r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b", "<address>"),
-    (r"(?i)\b(?:https?|ftp|file)://(?!github\.com/KellerLabFMI/pyRIS\b)[^\s\"'<>)]+", "<link>"),
+    (r"(?i)\b(?:https?|ftp|file)://(?!github\.com/(?:shreyasmiraj|KellerLabFMI)/pyRIS\b)[^\s\"'<>)]+", "<link>"),
     (rf"(?<![A-Za-z])[A-Za-z]:{SEP}{REST}", "<path>"),
     (rf"(?<![\w\\:/<])(?:\\{{2,4}}|//)[\w.?$-]+{SEP}{REST}", "<path>"),
     (rf"(?<![\w.<>/])~?/(?:home|Users|root|mnt|media|tmp|var|srv|data|Volumes){SEP}{REST}", "<path>"),

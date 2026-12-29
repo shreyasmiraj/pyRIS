@@ -1,5 +1,5 @@
 # Makes the installer of pyRIS for Windows and tries it: Actions, Installer, Run workflow, and for a pull request that changes how it is made. It publishes nothing: the installer is kept with the run for some
-# days, for people of the repository. A person puts it into a release. It is not signed, so Windows warns when it is opened (docs/installer.md).
+# days, and if asked for, it is put into a draft of a release, which a person publishes. It is not signed, so Windows warns when it is opened (docs/installer.md).
 name: Installer
 
 on:
@@ -8,6 +8,10 @@ on:
       version:
         description: Version, such as 0.1.0 or 0.1.0rc1
         required: true
+      draft:
+        description: Also put it into a draft of a release, which only the owners see until a person publishes it
+        type: boolean
+        default: false
   pull_request:
     paths: [packaging/**, .github/workflows/installer.yml, src/pyris/installed.py, src/pyris/engine/added.py, src/pyris/engine/own_process.py]
 
@@ -50,3 +54,26 @@ jobs:
           path: dist/pyRIS-*-setup.exe*
           compression-level: 0
           retention-days: 14
+
+  draft:
+    name: Draft of a release
+    needs: windows  # only an installer that was tried
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write  # the draft. Nothing of the repository runs with this right
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: pyRIS-installer
+      - run: |
+          sha256sum -c "pyRIS-$NUMBER-setup.exe.sha256"
+          kind=(); case "$NUMBER" in *a*|*b*|*rc*) kind=(--prerelease);; esac
+          { echo "How to install it, and what Windows says about it: https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/installer.md"
+            echo; echo "Checksum (SHA-256) of the installer:"; echo; echo "    $(cut -d' ' -f1 "pyRIS-$NUMBER-setup.exe.sha256")"; } > notes.md
+          gh release create "v$NUMBER" --draft "${kind[@]}" --target "$GITHUB_SHA" --title "pyRIS $NUMBER" --notes-file notes.md "pyRIS-$NUMBER-setup.exe" "pyRIS-$NUMBER-setup.exe.sha256"

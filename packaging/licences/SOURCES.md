@@ -1,7 +1,7 @@
 # Whose work is in this installer
 
 pyRIS is free software under the GNU General Public License, version 3 only (the file LICENSE in the folder of pyRIS). Its source code, of exactly this version:
-https://github.com/KellerLabFMI/pyRIS, at the version that stands in `version.txt`. `uv.lock` there names every package, with its address and checksum, and
+https://github.com/shreyasmiraj/pyRIS, at the version that stands in `version.txt`. `uv.lock` there names every package, with its address and checksum, and
 `packaging/` holds what the installer is made with.
 
 It comes with the work of many others. In this folder is the licence of each package, as its authors deliver it. The table at the end names them all, and where their
