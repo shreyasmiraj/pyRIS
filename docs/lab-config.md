@@ -71,6 +71,7 @@ If the file is missing, or still a template, the hardware of the setup is not us
 |---|---|---|
 | `user_folder` | a folder on the server for the users with their profiles, so that they find their settings on every computer. It must exist and be writable. At the first start everything is copied there | [Users](users.md), [rights on the server](file-server.md) |
 | `user_names` | how the name of a new user has to look, or a list of the names that are allowed. Users that exist keep theirs | [Users](users.md) |
+| `user_pin` | `true` lets users protect their profiles with a PIN. Without it there are no PINs | [PIN](users.md#pin) |
 | `update_at_start` | whether `pyRIS.bat` updates pyRIS: `always`, `ask` or `never` | [Installing](installing.md#start-with-a-double-click) |
 | `file_prefix` | the start of all file names | [Files](files.md#names) |
 | `formats` | the [file formats](files.md#formats) for all setups | |
