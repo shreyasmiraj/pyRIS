@@ -503,8 +503,7 @@ def sections(cfg: dict) -> list[tuple]:
               tip="Shows fields for experimenter, project, experiment, state and notes. Off: the user profile is the experimenter. They are saved "
                   "only in the _acq.json (Storage)"),
             F(("display", "plain_contrast"), "Plain contrast below the live images (after a restart)", "bool",
-              tip="A low histogram with the values of black and white, and Auto from the darkest to the brightest pixel, so that a few bright pixels show that a "
-                  "PMT is on. Off: as in the other windows, with the gamma curve, and Auto leaves out the few darkest and brightest pixels"),
+              tip="Only a low histogram with its two limits, and Auto goes to the brightest pixel. Off: with the gamma curve, as in the other windows"),
             F(("display", "playback_after_recording"), "Open the data viewer when a recording has ended", "bool"),
             F(("display", "live_during_recording"), "Update the images while recording (display copies only)", "bool"),
             F(("display", "live_rate_hz"), "Live images while recording, at most", "int", lo=1, hi=30, suffix=" per second")]),
