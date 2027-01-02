@@ -2044,6 +2044,9 @@ main program; files as before (`.lvd`). Song detection, playback, error handling
   (`board.py`, up to 30 s) for the stimulation, the training and the live traces, about 0.1 ms after they were read, and its finisher thread names and describes the file. Unread samples are never overwritten: the
   driver reports an error, listening ends, and what was read before is saved. The display has its own copy, above 2 kHz only the lowest and the highest value of each
   millisecond (`SHOWN_HZ`): at 100 kHz and 7 channels drawing all samples took half a second at a time and 450 MB.
+- **Live traces** (`rolling.py`): each picture takes only the samples that have come since the last one and puts the lowest and the highest of each stretch, about one pixel wide,
+  into a list that goes on; 60 s cost no more than 10 s. A stretch always begins at the same sample, the right edge goes on by the clock (30 ms behind the newest sample) and the limits of a
+  plot stay while the signal is within them and fills half of them: otherwise the lines and axes tremble. At most 20 pictures per second and a quarter of the time (`PICTURE_S`, `DRAWING`).
 - **Highest rate** (`engine/sampling.py`): `limits` of the driver after `open()`, on an NI board `ai_max_single_chan_rate`, `ai_max_multi_chan_rate` (shared by all channels) and
   `ai_simultaneous_sampling_supported`. `fastest(n)` is shown on the Channels page, for the table as it is, and in the settings. `use_channels` and Apply refuse what is above it;
   at the start of listening the driver decides, so that a wrong number of a board never keeps a setup from recording.

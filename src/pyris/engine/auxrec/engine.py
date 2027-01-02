@@ -91,7 +91,7 @@ class _File:
         self.base, self.started, self.samples, self.missing, self.problems = (told[k] for k in ("base", "started", "samples", "missing", "problems"))
 
 
-@commands(but=("wait_ready", "read_leader", "leader_state", "link_state", "folder", "latest", "input_problem", "current_name", "current_stack_id",
+@commands(but=("wait_ready", "read_leader", "leader_state", "link_state", "folder", "latest", "newest", "shown_since", "input_problem", "current_name", "current_stack_id",
                "outputs", "wave_limits"))
 class AuxRecEngine(StartsUp):
     QUEUE_S, QUEUE_BYTES = 30.0, 5e8  # blocks that may wait for the disk, the larger of the two; the driver holds analog_in.buffer_s more
@@ -125,7 +125,8 @@ class AuxRecEngine(StartsUp):
         self._lock = threading.Lock()
         self._ring = np.zeros((0, len(cfg["channels"])))
         self._shown_rate = 1.0
-        self._at = 0  # samples since the start of listening
+        self._at = 0  # samples in it since the start of listening
+        self._listened = 0  # how often listening began
         self._halt = threading.Event()
         self._over = threading.Event()  # listening was ended by someone, not by a fault
         self._tried, self._came_back = 0, -float("inf")  # tries to listen again, and when one worked
@@ -325,6 +326,7 @@ class AuxRecEngine(StartsUp):
             self._rest = np.zeros((0, len(self.cfg["channels"])))
             self._ring = np.full((max(1, round(self._shown_rate * SHOWN_S)), len(self.cfg["channels"])), np.nan)
             self._at = 0
+            self._listened += 1
         self._told.clear()
         self._halt = halt = threading.Event()
         self._block = self.board.block  # as it is written; read() can give smaller ones
@@ -635,6 +637,22 @@ class AuxRecEngine(StartsUp):
                 return np.zeros(0), np.zeros((0, len(self.cfg["channels"])))
             v = self._ring[(self._at - n + np.arange(n)) % len(self._ring)]
         return (np.arange(n) - n + 1) / self._shown_rate, v
+
+    def newest(self) -> np.ndarray | None:
+        """The last volts of all channels."""
+        with self._lock:
+            return self._ring[(self._at - 1) % len(self._ring)].copy() if self._at else None
+
+    def shown_since(self, at: int | None, listened: int | None, seconds: float) -> tuple[int, float, int, np.ndarray]:
+        """For rolling.py: (which listening this is, samples per second, number of the first sample, the samples). From number `at` on if they are still
+        here and it is the same listening, otherwise the last `seconds`."""
+        with self._lock:
+            size = len(self._ring)
+            first = at if at is not None and listened == self._listened and self._at - at <= size \
+                else max(0, self._at - min(size, round(seconds * self._shown_rate)))
+            i, n = first % max(1, size), self._at - first
+            v = self._ring[i:i + n].copy() if i + n <= size else np.concatenate([self._ring[i:], self._ring[:i + n - size]])
+            return self._listened, self._shown_rate, first, v
 
     @property
     def rate(self) -> float:
