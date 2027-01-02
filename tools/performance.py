@@ -390,7 +390,7 @@ def _signals(rig: str, start, has_data, pause: float = 0.01, what: str = "signal
     """Opening a window with traces, and drawing them while the simulated devices send. has_data(engine, window): there is something to draw. pause: in s, so
     long that something new has come each time."""
     took, app, engines, window = _window(rig)
-    engine, window.DRAWN_S = engines[0], 0
+    engine, window.DRAWN_S, window.PICTURE_S = engines[0], 0, 0
     window.DRAWING = 1.0  # each time, however long it takes
     window.timer.stop()
     end = time.monotonic() + 60
@@ -488,12 +488,8 @@ def measure_noisy_recorder():
     """With noise, as every real input has it: a line that is not smooth can take many times as long to draw."""
     import numpy as np
     def start(window):
-        latest, noise = window.engine.latest, np.random.default_rng(0).normal(0, 0.05, (200000, 1))
-
-        def noisy(seconds):
-            t, v = latest(seconds)
-            return t, v + noise[:len(v)]
-        window.engine.latest = noisy
+        show, noise = window.engine._show, np.random.default_rng(0).normal(0, 0.05, (200000, 1))
+        window.engine._show = lambda block: show(block + noise[:len(block)])
         _listens(window)
     _signals(_made("noisy-recorder", "auxrec"), start, _records, what="noisy signals")
 
