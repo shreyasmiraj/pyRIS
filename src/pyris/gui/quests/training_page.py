@@ -78,13 +78,14 @@ class GamePanel(theme.Panel):
         row.setSpacing(SIZE["gap"])
         self.train_btn = QtWidgets.QPushButton("Train now")
         self.train_btn.clicked.connect(lambda: work.train(self.game))
-        self.first_btn = QtWidgets.QPushButton("Choose the first network")
-        self.first_btn.setToolTip("Spines: a network of DeepD3 (.h5). It is put into the shared folder, and all further ones learn from there" if game == "spines" else
-                                  "A network of Cellpose 3 (.onnx, with its .pth beside it). It is put into the shared folder, and all further ones learn from there")
-        self.first_btn.clicked.connect(self._first)
-        self.load_btn = QtWidgets.QPushButton()  # a public one: look()
-        self.load_btn.clicked.connect(lambda: work.begin(self.game, PUBLIC[like(self.game)].name))
-        for b in (self.train_btn, self.first_btn, self.load_btn):
+        self.first_btn = QtWidgets.QPushButton("First network")
+        self.first_btn.setToolTip("The training has to begin with a network. It is put into the shared folder, and all further ones learn from there")
+        menu = QtWidgets.QMenu(self.first_btn)
+        menu.setToolTipsVisible(True)
+        self.load_action = menu.addAction("", lambda: work.begin(self.game, PUBLIC[like(self.game)].name))  # a public one: look()
+        menu.addAction("Choose a file…", self._first).setToolTip("A network of DeepD3 (.h5)" if game == "spines" else "A network of Cellpose 3 (.onnx, with its .pth beside it)")
+        self.first_btn.setMenu(menu)
+        for b in (self.train_btn, self.first_btn):
             row.addWidget(b)
         row.addStretch(1)
         self.body.addLayout(row)
@@ -110,11 +111,10 @@ class GamePanel(theme.Panel):
         self.train_btn.setEnabled(not why)
         self.train_btn.setToolTip(why or "With all answers so far. The new network is used only if it is clearly better than the one before")
         if public := PUBLIC.get(like(self.game)):
-            self.load_btn.setText(f"Download {public.name}")
-            self.load_btn.setToolTip(f"The public network of {public.of} becomes the first one in the shared folder. {public.licence}")
-        for b in (self.first_btn, self.load_btn):
-            b.setVisible(work.looked and work.needs_first(self.game))
-            b.setEnabled(not work.busy and not work.resting and work.missing is not None and not work.missing.get(like(self.game)))
+            self.load_action.setText(f"Download {public.name}")
+            self.load_action.setToolTip(f"The public network of {public.of}. {public.licence}")
+        self.first_btn.setVisible(work.looked and work.needs_first(self.game))
+        self.first_btn.setEnabled(not work.busy and not work.resting and work.missing is not None and not work.missing.get(like(self.game)))
         self.results.show_networks(known.networks)
 
     def _words(self, part) -> tuple[str, str]:
