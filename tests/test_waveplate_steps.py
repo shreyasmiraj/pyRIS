@@ -132,6 +132,27 @@ def test_a_counter_that_does_not_follow_cannot_be_marked(cfg, monkeypatch):
         p.turn(10)
 
 
+@pytest.mark.usefixtures("first_checks_done")
+def test_an_order_to_the_least_light_that_is_not_taken_is_not_0_percent(cfg, monkeypatch):
+    port = Controller(5000)
+    p = connect(cfg, monkeypatch, port)
+    p.mark(False)
+    p.turn(1000)
+    monkeypatch.setattr(p, "_goto", lambda counts: (_ for _ in ()).throw(RuntimeError("no answer")))
+    with pytest.raises(RuntimeError, match="no answer"):
+        p.mark(True)
+    assert p.marks is None and "percent" not in p.status() and "did not go" in p.lost and not p.file.exists()
+
+
+@pytest.mark.usefixtures("first_checks_done")
+def test_a_long_way_back_has_more_time(cfg, monkeypatch):
+    p = connect(cfg, monkeypatch, Controller(900000))
+    p.turn(5000)
+    short = p.allowed_s
+    p.back_to(205000)  # after a search of 140 steps without a result
+    assert short < 1.1 * p.ARRIVE_S and p.allowed_s > 7 * p.ARRIVE_S
+
+
 def test_the_least_and_the_most_light_in_readings():
     rng = np.random.default_rng(1)
     for dark, span, step in ((270000, 105000, 5000), (1210, 1800, 100), (700, 450, 90), (50, 3000, 250)):

@@ -432,7 +432,7 @@ class PowerMeasurement(StageJob):
         """Until it stands. do(driver): the order."""
         link = self.e.links["power"]
         link.do(do, quiet=True).result(timeout=10)
-        end = time.monotonic() + 20
+        end = time.monotonic() + link.driver.allowed_s + 5
         while not link.do(lambda d: d.arrived() and d.still(), quiet=True).result(timeout=10):
             self._check()
             if time.monotonic() > end:

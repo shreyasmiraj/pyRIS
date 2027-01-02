@@ -402,7 +402,7 @@ class TwoPhotonEngine(StartsUp):
     def percent(self) -> float | None:
         """Laser power now. None: a wave plate that is turned in steps, whose places with the least and the most light are not found yet (plate.py)."""
         state = self.links["power"].state
-        return None if "steps" in state and "percent" not in state else float(state.get("percent") or 0.0)
+        return None if "steps" in state and state.get("percent") is None else float(state.get("percent") or 0.0)
 
     def _check_light(self, percent: float | None, wanted: float | None = None, z_um: float | None = None) -> None:
         """Without a percentage the usual limit in mW cannot hold, and the user looks at the light, as before the first measurement. The stricter ones stay: they

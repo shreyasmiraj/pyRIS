@@ -25,6 +25,7 @@ from .devices import Power
 
 BEGINS_AT = 200000  # counts, instead of 0: as in the LabVIEW program. The controller goes nowhere below 0
 SPAN_DEG = 45.0
+FAR = 100000  # counts: about from the least to the most light in the lab, for which ARRIVE_S is enough
 NEAREST = 50  # counts: marks that are nearer cannot be right, or are too coarse
 UNKNOWN = "How much light the wave plate lets through is not known: measure it on the Laser power page first, or mark the places with the least and the most light."
 
@@ -42,6 +43,7 @@ class StepPlate(Power):
         self.marks = None  # (counts with the least, with the most light)
         self.dark = self.bright = None  # marked by hand, until both are there
         self.wanted, self.room, self.moved = 0, 0, False  # the last order, how far off counts as there, has an order arrived since pyRIS connected?
+        self.allowed_s = self.ARRIVE_S  # for the last order
         self.lost = ""  # why there are no marks any more
         path = cfg.get("_path")
         self.file = Path(path).parent / self.FILE.format("_simulated" if self.simulated else "") if path else None
@@ -105,7 +107,11 @@ class StepPlate(Power):
         if abs(bright - dark) < NEAREST:
             raise ValueError(f"The places with the least and the most light are only {abs(bright - dark)} counts apart: that cannot be right.")
         self.marks, self.lost = (dark, bright), ""
-        self.set_percent(0.0)
+        try:
+            self.set_percent(0.0)
+        except Exception:  # it did not take the order: it stands somewhere with light, and that is not 0 %
+            self._forget("the wave plate did not go to the least light")
+            raise
 
     def mark(self, most: bool) -> None:
         """The light is the most, or the least, where the plate is now."""
@@ -157,7 +163,8 @@ class StepPlate(Power):
 
     def _ordered(self, count: int, n: int) -> None:
         self.wanted, self.room, self.moved = count, max(5, round(0.02 * abs(n))), True
-        self.watch.order("power", True, self.ARRIVE_S, f"The wave plate was sent to {count}, but its counter did not get there. How much light there is now is not "
+        self.allowed_s = self.ARRIVE_S * (1 + abs(n) / FAR)  # back from a long search it goes over several waves of the light
+        self.watch.order("power", True, self.allowed_s, f"The wave plate was sent to {count}, but its counter did not get there. How much light there is now is not "
                          "known. Close the shutter if it could be too much, and look whether the motor is blocked.")
 
     # ---- in %
