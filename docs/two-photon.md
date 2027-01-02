@@ -209,6 +209,7 @@ has to be measured anew, and pyRIS says so.
   they apply after a restart.
 - **Imaging laser:** wavelength, shutter and power. The power is set with a half-wave plate on a rotation stage, or a Pockels cell.
 - **A laser that is run by hand:** the button is then for the shutter of the microscope. Live and Record open it, Stop closes it. During Live the button closes and opens it.
+  Without a scan it asks first, because the beam then stays at one place of the sample. The PMTs have to be off, and the shutter closes after 1 minute.
   Without a scan it stays closed, because the beam would stand still on one point of the sample.
 - **PMTs:** gain for each. One press switches all PMTs on or off whose channels are recorded; one without its tick at *Record* is switched alone.
 - **Opto laser:** its power.

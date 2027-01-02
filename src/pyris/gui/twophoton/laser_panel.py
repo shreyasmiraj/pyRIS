@@ -9,10 +9,13 @@ from labstyle import SIZE
 from labstyle.widgets import SliderWithBox
 
 from ...drivers import named
+from ...engine.function_generator import TRAIN_S
 from ...engine.twophoton.devices import shutter_words
+from ...engine.twophoton.hand_tests import BEAM, NOT_SEEN
 from ...engine.twophoton.plate import UNKNOWN
 from ...engine.twophoton.settings import pmt_name
 from .. import theme
+from ..risk_dialog import RiskDialog
 
 DISPERSION_TIP = "Makes the pulses short again at the sample. Set it for the brightest image at the same laser power"
 
@@ -62,7 +65,7 @@ class LaserPanel(theme.Panel):
         self.scan_shutter = None  # of a laser that is run by hand only this one matters here
         if not real.talks and not real.has_shutter(cfg["imaging_laser"]) and cfg["scanner"]["shutter_line"]:
             self.scan_shutter = self._toggle("Shutter not known", "The shutter of the microscope. pyRIS opens it with Live and Record, and closes it with Stop. During Live "
-                                             "this button closes and opens it. The laser itself is run by hand", self.engine.set_scan_shutter, theme.LitButton())
+                                             "this button closes and opens it. Without a scan it asks first, and closes the shutter after a minute", self._scan_shutter, theme.LitButton())
             self.scan_shutter.setFixedWidth(150)
         wavelength = theme.form_field("Laser wavelength" if self.typed else cfg["imaging_laser"]["name"], self.nm)
         wavelength.setFixedWidth(117)
@@ -212,6 +215,15 @@ class LaserPanel(theme.Panel):
             b.setText(("Least" if key == "dark" else "Most") + (" light here" if s.get(key) is None else f" at {s[key]}"))
         self.plate_words.setText("Wave plate not connected" if not on else f"Wave plate at {s.get('count')}" + ("" if still else ", turning"), detail=s.get("lost") or
                                  "Counts of its controller")
+
+    def _scan_shutter(self, is_open: bool) -> None:
+        if is_open and self.engine.state == "idle":
+            asked = RiskDialog(self, "Open the shutter without a scan", [" ".join(BEAM), "Set the laser to little light first. "
+                               f"{NOT_SEEN if self.engine.pmts_by_hand else 'The PMTs have to be off.'} The shutter closes by itself after {TRAIN_S:g} s."], "Open", "Opens the shutter now", danger=True)
+            if asked.exec() == QtWidgets.QDialog.DialogCode.Accepted:
+                self.engine.set_scan_shutter(True, sure=True)
+            return
+        self.engine.set_scan_shutter(is_open)
 
     def _show_scan_shutter(self) -> None:
         is_open = self.engine.shutter_open

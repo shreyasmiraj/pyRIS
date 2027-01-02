@@ -453,14 +453,17 @@ class TwoPhotonEngine(StartsUp):
                       "(power.max_focus_nj). Lower the laser power first.", "ERROR")
             self.stop()
 
-    def set_scan_shutter(self, is_open: bool) -> None:
-        """That of the microscope, during Live. A recording has it open from its first to its last image: it is the start signal of the auxiliary recorder. Without a
-        scan the beam would stand still on one point of the sample, and burn it."""
+    def set_scan_shutter(self, is_open: bool, sure: bool = False) -> None:
+        """That of the microscope. A recording has it open from its first to its last image: it is the start signal of the auxiliary recorder. Without a scan the beam
+        stands still on the sample: it opens only if sure, that is if somebody was asked, with the PMTs off, and for a minute (hand_tests.py)."""
         if self.state == "recording":
             raise RuntimeError("The shutter stays open during a recording. To close it, press Stop.")
-        if self.state != "live":
-            raise RuntimeError("Press Live first: it opens the shutter while the beam moves. Without a scan the beam would stand still on one point of the sample.")
-        self.commands.put(("shutter", bool(is_open)))
+        if self.state == "live":
+            self.commands.put(("shutter", bool(is_open)))
+        else:
+            if is_open:
+                self._not_measuring_power()
+            self.by_hand.shutter(bool(is_open), sure)
 
     def set_laser_shutter(self, is_open: bool) -> None:
         """The laser's own shutter. The one of the microscope follows the scan."""
@@ -733,6 +736,8 @@ class TwoPhotonEngine(StartsUp):
 
     def _not_testing(self):
         """The shutter may be open and the beam stands still, or a PMT is on."""
+        if self.by_hand.beam:
+            raise RuntimeError("The shutter of the microscope is open without a scan: close it first.")
         if name := self.by_hand.busy:
             raise RuntimeError(f"An output is tried by hand ({name}): switch it off first, page Channels.")
 

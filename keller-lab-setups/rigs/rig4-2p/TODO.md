@@ -18,7 +18,7 @@ refuses to guess: the device then stays "not found", with the missing setting in
 - [ ] The first image of a file belongs to the first movement of the galvo in the auxiliary file: a flash of light that the images and the auxiliary recorder both see
 - [x] Resonant scanner: 12 kHz. The card test counted 12018 periods and 24038 lines per second (2026-12-23)
 - [x] Imaging laser: a Mai Tai eHP DS (lab wiki), controlled by a laptop of its own. Decided (2026-12-29): pyRIS does not control it. Its wavelength is
-      entered on the page Imaging (`hardware.imaging_laser: laser-by-hand`), and the panel has a button for the shutter of the microscope, during Live
+      entered on the page Imaging (`hardware.imaging_laser: laser-by-hand`), and the panel has a button for the shutter of the microscope, during Live, and after a question also without a scan
 - [x] Laser power: an AllMotion rotation stage on COM4, by the settings file of Iris (`com_ch.rot_stage`, `D_allMotionRotStage.vi`), not a Pockels cell. pyRIS turns
       it in steps as Iris does (`hardware.power: waveplate-by-steps`). Half- or quarter-wave plate: makes no difference to pyRIS, which finds its places by the light
 - [ ] Opto laser: its answer to `*IDN?` has to contain 637 (`devices/obis-637.yaml`), and its TTL input has to be in use

@@ -1830,7 +1830,10 @@ If anything fails the plate goes back to where it stood, with the shutter closed
 count that is elsewhere by more than 0.2°, or 0 or 200000 (counter begun anew), deletes them. Only at 0 pyRIS gives the place a number, 200000 as the LabVIEW program: any other count stays,
 because a lab can have its powers written down by them.
 
-**Shutter of the microscope by hand** (`engine.set_scan_shutter`). Only during Live, where the beam moves. Not during a recording, whose start signal it is. If it cannot be switched the scan ends.
+**Shutter of the microscope by hand** (`engine.set_scan_shutter`). During Live, where the beam moves. Not during a recording, whose start signal it is. If it cannot be switched the scan ends.
+Without a scan (`HandTests.shutter`) the beam stands still: the panel asks each time, the PMTs have to be off, and the acquisition process closes it after 60 s, also if the window hangs.
+It closes at once if a PMT is on, and before a scan starts. While it is open the power is not raised and the wave plate not turned. With a limit for one photon or for the energy of a pulse
+the power has to be known.
 
 The Thorlabs driver uses their library TLPM (from Optical Power Monitor) and has not been tried with a meter. The meter is only connected while the
 page uses it, since one program at a time can have it. In the simulation 180 mW and the light of the room are recovered within 2 %.

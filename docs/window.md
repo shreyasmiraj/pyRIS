@@ -299,7 +299,7 @@ You are asked again after you have left the page.
 
 - One of them at a time, and for 1 minute at most. All go off before Live, listening and a recording.
 - Not while the recorder listens, and not while a stimulation is armed.
-- Two-photon: the shutter opens only while the shutter of the laser is closed or its power is 0 %, because the beam stands still. Nothing else can be tried while a PMT is on. The mirrors of a
+- Two-photon: here the shutter opens only while the shutter of the laser is closed or its power is 0 %, because the beam stands still. Nothing else can be tried while a PMT is on. The mirrors of a
   MEMS scan head are not in the panel, because a wave that is not made for them breaks them.
 
 | Output | Limits |

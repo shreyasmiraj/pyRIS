@@ -4,6 +4,9 @@ A wrong moment can burn the sample, wear out the scanner or destroy a PMT. So ea
 (gui/risk_dialog.py); one at a time, only while nothing is scanned, and for TRAIN_S at most. What two warnings cannot make safe is refused: the shutter opens only without
 laser light in front of it, because the beam stands still, and nothing else is tried while a PMT is on.
 
+The button for the shutter of the microscope (shutter()) opens it with light, for a laser that is run by hand: somebody was asked, the PMTs are off, and it closes
+after TRAIN_S.
+
 The lines of the scanner's board are switched by its driver in the acquisition process (Scanner.test), which also ends the time if the program stands still
 and closes everything if the program is gone. The PMTs have their driver here.
 """
@@ -12,6 +15,7 @@ from __future__ import annotations
 
 import time
 
+from .. import lightpath
 from ..config import own_outputs
 from ..function_generator import GALVO_HZ, JUMP_HZ, OWN_RISK, PIEZO_HZ, SHUTTER_HZ, SHUTTER_MS, TRAIN_S, Limits, check_sure, offset_of, problem, words
 from . import flicker
@@ -27,6 +31,9 @@ RISKS = {SHUTTER: "The light of the imaging laser can reach the sample at one po
          OPTO: "The opto laser shines whenever its emission is on.",
          **dict.fromkeys(MIRRORS, "The mirror moves the beam, and a wrong voltage at another device can damage it."),
          **dict.fromkeys(MONITOR, "The monitor, or a gate at this line, goes on and off in front of the animal.")}
+BEAM = ("Without a scan the beam does not move over the sample. It stays at one place and can burn it.",
+        "pyRIS cannot tell how strong a laser is that is run by hand.",
+        "An auxiliary recorder that waits for the shutter as its start signal begins to record.")
 PMT = "Room light destroys a PMT that is on."
 NOT_SEEN = "pyRIS cannot see whether the detectors are on: switch them off at their supply first, because light destroys them."
 
@@ -34,7 +41,7 @@ NOT_SEEN = "pyRIS cannot see whether the detectors are on: switch them off at th
 class HandTests:
     def __init__(self, engine):
         self.e, self.cfg = engine, engine.cfg
-        self._key, self._until = "", 0.0
+        self._key, self._until, self._beam = "", 0.0, False
         self._gain: tuple | None = None  # (PMT, gain before)
 
     # ------------------------------------------------------------------ what there is
@@ -90,8 +97,24 @@ class HandTests:
         """The output that is tried now, or an empty text."""
         return next((name for key, name, *_ in self._entered() if key == self._key), "") if self._key else ""
 
+    @property
+    def beam(self) -> bool:
+        """Is the shutter open without a scan, perhaps with light?"""
+        return self._key == SHUTTER and self._beam
+
     # ------------------------------------------------------------------ on and off
-    def set(self, key: str, on: bool, wave: dict | None, sure: bool) -> None:
+    def shutter(self, is_open: bool, sure: bool) -> None:
+        """That of the microscope, with light, while nothing is scanned. sure: somebody was asked (BEAM)."""
+        if not is_open:  # never refused
+            self.off() if self._key == SHUTTER else self._put(SHUTTER, False, None)
+            return
+        if not sure:
+            raise RuntimeError(f"The shutter only opens without a scan after you were asked. {BEAM[0]}")
+        if self._key != SHUTTER:
+            self.set(SHUTTER, True, None, True, beam=True)
+
+    def set(self, key: str, on: bool, wave: dict | None, sure: bool, beam: bool = False) -> None:
+        """beam: the shutter opens although there may be light."""
         out = next((o for o in self.outputs() if o["key"] == key), None)
         if out is None:
             raise ValueError(f"No output called {key}.")
@@ -111,8 +134,8 @@ class HandTests:
         if key == PIEZO and wave:
             self.e.check_piezo((float(wave["offset_v"]) - abs(float(wave["amplitude_v"])), float(wave["offset_v"]) + abs(float(wave["amplitude_v"]))))
         self.off()
-        self._allowed(key)
-        self._key, self._until = key, time.monotonic() + TRAIN_S
+        self._allowed(key, beam)
+        self._key, self._until, self._beam = key, time.monotonic() + TRAIN_S, beam
         try:
             self._put(key, True, wave)
         except Exception:
@@ -120,13 +143,19 @@ class HandTests:
             raise
         self.e._msg(f"Test: {out['name']} ({out['line']}) {words(wave) if wave else 'on'}, for {TRAIN_S:g} s at most")
 
-    def _allowed(self, key: str) -> None:
+    def _allowed(self, key: str, beam: bool = False) -> None:
         e = self.e
         e._require_light()  # no other engine uses the optical path
         e._need("detector" if key.startswith("detectors.") else "scanner")
         if not key.startswith("detectors.") and any(e.light_state()["pmts"]):
             raise RuntimeError("Switch the PMTs off first: light that reaches one that is on destroys it.")
-        if key == SHUTTER:
+        if beam:
+            if not e.pmts_by_hand:
+                e._need("detector")  # else nobody knows whether they are on
+                if time.monotonic() - e._pmt_asked < lightpath.ANSWER_S:
+                    raise RuntimeError("A PMT was just switched. Wait a moment, then try again.")
+            e._check_light(e.percent)
+        elif key == SHUTTER:
             laser, power = e.links["imaging_laser"], e.links["power"]
             if not (laser.connected and laser.state.get("shutter") in (False, 0) or power.connected and power.state.get("percent") == 0):
                 raise RuntimeError("The beam would stand still on the sample. Close the shutter of the laser or set its power to 0 % first.")
@@ -173,5 +202,13 @@ class HandTests:
             self._key = ""
 
     def poll(self) -> None:
-        if self._key and time.monotonic() >= self._until:
+        if not self._key:
+            return
+        if self._key == SHUTTER and any(self.e.light_state()["pmts"]):
             self.off()
+            self.e._msg("The shutter was closed, because a PMT is on.", "WARN")
+        elif time.monotonic() >= self._until:
+            shutter = self._key == SHUTTER
+            self.off()
+            if shutter:
+                self.e._msg(f"The shutter was closed after {TRAIN_S:g} s.")

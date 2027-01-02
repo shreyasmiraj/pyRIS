@@ -43,10 +43,11 @@ def test_the_laser_that_is_run_by_hand_has_the_wavelength_that_was_typed(tmp_pat
     assert known.status()["wavelength_nm"] == 910
 
 
-def test_the_panel_of_a_laser_that_is_run_by_hand(tmp_path):
+def test_the_panel_of_a_laser_that_is_run_by_hand(tmp_path, monkeypatch):
     pytest.importorskip("PySide6")
     from PySide6 import QtWidgets
 
+    from pyris.gui.risk_dialog import RiskDialog
     from pyris.gui.twophoton.window import TwoPhotonWindow
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     e = TwoPhotonEngine(by_hand(tmp_path))
@@ -78,8 +79,34 @@ def test_the_panel_of_a_laser_that_is_run_by_hand(tmp_path):
         e.stop()
         until(e, lambda: e.state == "idle" and not e.shutter_open)
         assert look() == "Shutter closed"
-        panel.scan_shutter.click()  # the beam would stand still
-        assert "Press Live first" in panel.status.text() and not panel.scan_shutter.isChecked()
+        with pytest.raises(RuntimeError, match="after you were asked"):  # the beam stands still
+            e.set_scan_shutter(True)
+        asked, answers = [], [False, True]
+        monkeypatch.setattr(RiskDialog, "exec", lambda d: asked.append(d) or QtWidgets.QDialog.DialogCode(answers.pop(0)))
+        panel.scan_shutter.click()
+        assert len(asked) == 1 and not e.by_hand.beam and not panel.scan_shutter.isChecked()
+        panel.scan_shutter.click()
+        until(e, lambda: e.shutter_open)
+        assert look() == "Shutter open" and len(asked) == 2 and e.state == "idle"
+        for do in (lambda: e.set_pmt(0, True), lambda: e.set_power(5)):
+            with pytest.raises(RuntimeError, match="open without a scan"):
+                do()
+        panel.scan_shutter.click()
+        until(e, lambda: not e.shutter_open)
+        assert len(asked) == 2  # nobody is asked before it closes
+        monkeypatch.setattr("pyris.engine.twophoton.hand_tests.TRAIN_S", 0.5)
+        e.set_scan_shutter(True, sure=True)
+        until(e, lambda: e.shutter_open)
+        until(e, lambda: not e.shutter_open and not e.by_hand.beam)  # by itself
+        monkeypatch.undo()
+        e.set_scan_shutter(True, sure=True)
+        until(e, lambda: e.shutter_open)
+        e.links["detector"].do(lambda d: d.set_on(0, True), "on0")  # not through the engine
+        until(e, lambda: not e.shutter_open and any(e.light_state()["pmts"]))
+        with pytest.raises(RuntimeError, match="PMTs off"):
+            e.set_scan_shutter(True, sure=True)
+        e.set_pmt(0, False)
+        until(e, lambda: not any(e.light_state()["pmts"]))
         e.start_recording()
         with pytest.raises(RuntimeError, match="stays open during a recording"):
             e.set_scan_shutter(False)
