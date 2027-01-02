@@ -13,6 +13,7 @@ from labstyle import SIZE
 
 from ...engine.quests import parcel, training
 from ...engine.quests.files import GAMES, like
+from ...engine.quests.networks import PUBLIC
 from .. import tables, theme
 from .page import about_of, title_of
 
@@ -81,7 +82,9 @@ class GamePanel(theme.Panel):
         self.first_btn.setToolTip("Spines: a network of DeepD3 (.h5). It is put into the shared folder, and all further ones learn from there" if game == "spines" else
                                   "A network of Cellpose 3 (.onnx, with its .pth beside it). It is put into the shared folder, and all further ones learn from there")
         self.first_btn.clicked.connect(self._first)
-        for b in (self.train_btn, self.first_btn):
+        self.load_btn = QtWidgets.QPushButton()  # a public one: look()
+        self.load_btn.clicked.connect(lambda: work.begin(self.game, PUBLIC[like(self.game)].name))
+        for b in (self.train_btn, self.first_btn, self.load_btn):
             row.addWidget(b)
         row.addStretch(1)
         self.body.addLayout(row)
@@ -106,8 +109,12 @@ class GamePanel(theme.Panel):
         why = work.why_not(self.game)
         self.train_btn.setEnabled(not why)
         self.train_btn.setToolTip(why or "With all answers so far. The new network is used only if it is clearly better than the one before")
-        self.first_btn.setVisible(work.looked and work.needs_first(self.game))
-        self.first_btn.setEnabled(not work.busy and not work.resting and work.missing is not None and not work.missing.get(like(self.game)))
+        if public := PUBLIC.get(like(self.game)):
+            self.load_btn.setText(f"Download {public.name}")
+            self.load_btn.setToolTip(f"The public network of {public.of} becomes the first one in the shared folder. {public.licence}")
+        for b in (self.first_btn, self.load_btn):
+            b.setVisible(work.looked and work.needs_first(self.game))
+            b.setEnabled(not work.busy and not work.resting and work.missing is not None and not work.missing.get(like(self.game)))
         self.results.show_networks(known.networks)
 
     def _words(self, part) -> tuple[str, str]:

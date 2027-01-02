@@ -19,11 +19,11 @@ train_choice.py, or all of it with the lab's own code, if somebody has allowed i
 ANSWERS.zip: what "Export answers" on the page Training has written (engine/quests/parcel.py), on a computer that cannot reach the shared folder, for example a rented one.
 Each quest in it is trained once. The new networks are in ANSWERS_networks.zip beside it, for "Import zip" on the same page. It is written anew after each quest, so
 what is trained is not lost if the computer is taken away. Code of the lab in it is run only with --allow-code. --begin is for a zip in which spines or
-cells have no network yet. train_on_colab.ipynb does all this in Google Colab.
+cells have no network yet; with --public the trainer takes the public one for them by itself. train_on_colab.ipynb does all this in Google Colab.
 
 Spines and cells are trained further from a network that is there already. --begin puts the first one into the folder: for spines a network of DeepD3 (.h5),
-for cells one of Cellpose 3: as tools/cellpose/export_model.py makes it (.onnx, with its .pth beside it), its own file, or the name of one that comes with
-Cellpose (cyto3). Body parts need none.
+for cells one of Cellpose 3: as tools/cellpose/export_model.py makes it (.onnx, with its .pth beside it), or its own file. Or the name of a public one, which is
+then loaded: DeepD3_32F, or one that comes with Cellpose (cyto3). Body parts need none.
 
 While this computer records with pyRIS, nothing is trained on it: a training is ended at once, and begins anew afterwards. Several computers can look at
 the same folder: each one takes what no other one is at.
@@ -32,6 +32,7 @@ It runs in an environment with PyTorch, DeepLabCut 3 and Cellpose 3, from any fo
 """
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -43,6 +44,7 @@ import tempfile
 import threading
 import time
 import traceback
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,6 +60,7 @@ LOOK_S = 60.0  # between two looks into the shared folder
 SAY_S = 5.0  # between two reports of how far it is
 STOP_S = 0.5  # within this time a training is ended when a recording begins
 BOTH_S = 1.0  # until it is clear which of two computers has a training that both want
+LOAD_S = 60.0  # the site of a public network may say nothing for so long
 SILENT_S = 1800.0  # a computer that has said nothing for so long has given up
 NEEDED = {"spines": ("torch", "onnx", "onnxruntime"), "cells": ("torch", "onnx", "onnxruntime", "cellpose"), "pose": ("torch", "onnx", "onnxruntime", "deeplabcut"),
           "choice": ("torch", "onnx", "onnxruntime", "timm"), "place": ("torch", "onnx", "onnxruntime", "timm")}
@@ -318,15 +321,36 @@ def in_words(game: str, result: dict) -> str:
     return f"{called} finds {one(result['new'])}, in recordings that it never saw. The one before: {one(result['old'])}. {end}"
 
 
+def load(public: networks.Public, place: Path) -> Path:
+    """The file of a public network, in this folder. SystemExit: why not."""
+    file, seen = place / f"{public.name}.h5", hashlib.md5(usedforsecurity=False)
+    tell(f"{public.name} is loaded from {public.of}")
+    try:
+        with urllib.request.urlopen(public.url, timeout=LOAD_S) as answer, file.open("wb") as out:
+            while part := answer.read(1 << 20):
+                seen.update(part)
+                out.write(part)
+    except OSError as error:
+        raise SystemExit(f"{public.name} could not be loaded from {public.of}: {error}") from None
+    if seen.hexdigest() != public.md5:
+        raise SystemExit(f"{public.name} did not arrive as its makers have published it. Try it once more.")
+    return file
+
+
 def begin(folder: Path, game: str, file: Path, **about) -> None:
-    """The first network of a game. about: more that is kept about it."""
+    """The first network of a game: a file, or the name of a public one. about: more that is kept about it."""
     kind = files.like(game)
     if kind in ("pose", "choice", "place"):
         raise SystemExit("Points, answers and templates need no network to begin with.")
     comes_with_it = kind == "cells" and not file.suffix and file.name == str(file) and not file.is_file()
-    if not file.is_file() and not comes_with_it:
+    public = networks.PUBLIC[kind] if str(file) == networks.PUBLIC[kind].name and not file.is_file() else None
+    if not file.is_file() and not comes_with_it and public is None:
         raise SystemExit(f"There is no file {file}.")
     with tempfile.TemporaryDirectory() as place:
+        if public is not None:
+            tell(f"{public.name}: {public.licence}")
+            if public.url:
+                file = load(public, Path(place))
         if kind == "spines" and file.suffix != ".onnx":  # from DeepD3
             sys.path.insert(0, str(ROOT / "tools" / "deepd3"))
             import network
@@ -384,9 +408,9 @@ def until_the_window_closes():
     return rests
 
 
-def train_zip(file: Path, work: Path, games=None, allow_code: bool = False, first=()) -> int:
+def train_zip(file: Path, work: Path, games=None, allow_code: bool = False, first=(), public: bool = False) -> int:
     """Trains each quest in a zip with answers once, and writes the networks that became better into a zip beside it. first: [(game, its first network)], used
-    where the zip has none."""
+    where the zip has none. public: where there is still none, the public one is."""
     out = file.with_name(f"{file.stem}_networks.zip")
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="zip_", dir=work, ignore_cleanup_errors=True) as place:
@@ -433,9 +457,18 @@ def train_zip(file: Path, work: Path, games=None, allow_code: bool = False, firs
                 tell(f"{what(game, quest)} cannot be trained here. Not installed: {', '.join(gaps)}")
                 failed = True
                 continue
-            if files.like(game) in ("spines", "cells") and not by_code and not any(networks.newest(folder, g) for g in {game, files.like(game)}):
-                tell(f"{what(game, quest)} cannot be trained: the zip has no network to begin with. Name one with --begin {files.like(game)} FILE (in Google Colab: "
-                     "step 3), or choose the first network in pyRIS at the lab, on the page Training, and export the answers once more")
+            kind = files.like(game)
+
+            def none() -> bool:
+                return kind in ("spines", "cells") and not by_code and not any(networks.newest(folder, g) for g in {game, kind})
+            if public and none():
+                try:
+                    begin(folder, kind, Path(networks.PUBLIC[kind].name), came=True)
+                except SystemExit as why:  # the other quests need it not
+                    tell(str(why))
+            if none():
+                tell(f"{what(game, quest)} cannot be trained: the zip has no network to begin with. Take the public one with --public (in Google Colab: PUBLIC_NETWORKS in "
+                     f"step 3), name one with --begin {kind} FILE, or choose the first network in pyRIS at the lab, on the page Training, and export the answers once more")
                 failed = True
                 continue
             wanted.append(game)
@@ -472,6 +505,8 @@ def main():
     p.add_argument("--games", nargs="+", metavar="GAME", help=f"{', '.join(files.GAMES)}, or the folder of a quest of the lab itself. Without it: all")
     p.add_argument("--work", type=Path, default=Path.home() / "pyris_training" / "quests", help="here a training has its files; those of a failed one stay")
     p.add_argument("--begin", nargs=2, action="append", metavar=("GAME", "NETWORK"))
+    p.add_argument("--public", action="store_true", help="for a zip: spines and cells without a network begin with a public one, which is loaded: " +
+                   "; ".join(f"{n.name} of {n.of}, {n.licence}" for n in networks.PUBLIC.values()))
     p.add_argument("--now", action="store_true", help="train once with the answers that there are, however few are new")
     p.add_argument("--allow-code", action="store_true", help="for a zip: the lab's own code in it may run on this computer. Read it first: it has your rights")
     p.add_argument("--with-window", action="store_true", help=argparse.SUPPRESS)  # started by pyRIS: ends when its input is closed
@@ -493,7 +528,7 @@ def main():
         from pyris.engine.quests import sources
         a.folder = sources.shared_folder()[0]
     if a.folder is not None and a.folder.is_file():
-        raise SystemExit(train_zip(a.folder, a.work.resolve(), a.games, a.allow_code, a.begin or ()))
+        raise SystemExit(train_zip(a.folder, a.work.resolve(), a.games, a.allow_code, a.begin or (), a.public))
     if a.folder is None or not a.folder.is_dir():
         raise SystemExit(f"The folder {a.folder or 'for Quests'} cannot be reached.")
     if a.begin:
