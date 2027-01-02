@@ -164,6 +164,7 @@ class TwoPhotonEngine(StartsUp):
         self.sample_power.log  # noqa: B018 - read now: the limit in mW holds from the start
         self.by_hand = HandTests(self)  # the panel Test outputs
         self.traces = LiveTraces()
+        self.shutter_open: bool | None = None  # that of the microscope, as the scanner has switched it. None: not known
         self.regions: list[Region] = []  # drawn for the live traces, in pixels of the full field; not saved
         self.reference = None  # {"images", "roi", "name", "place"} of the chosen location, to be found again
         self._run = 0
@@ -251,7 +252,7 @@ class TwoPhotonEngine(StartsUp):
                 break
             time.sleep(0.05)
         raise RuntimeError(f"not connected, because the plate lets all light through while it finds its zero: {why}, and the scanner gives no shutter line that "
-                           "pyRIS could keep closed. Connect the laser first, or enter the line of the shutter (Settings, Scanner)")
+                           "pyRIS could keep closed. Connect the laser first, or enter the line of the shutter (Program settings, Scanner)")
 
     def _read_stage(self, d) -> dict:
         try:
@@ -522,8 +523,8 @@ class TwoPhotonEngine(StartsUp):
     def opto_pulses(self, scan: ScanPlan, plan: OptoPlan, duration_s: float | None = None) -> tuple[Pulses | None, list, list]:
         """(pulses, errors, warnings) of a plan with the present settings."""
         if not self.has_opto:
-            return None, ["the opto laser is controlled by the auxiliary computer (Settings, General)." if self.opto_on_aux
-                          else "This setup has no opto laser (Settings, General)."], []
+            return None, ["the opto laser is controlled by the auxiliary computer (Program settings, General)." if self.opto_on_aux
+                          else "This setup has no opto laser (Program settings, General)."], []
         if flicker.is_timed(self.flicker["mode"], self.cfg):
             return None, ["not while the monitor flickers: the NI board has only one timing for digital lines. Switch the flicker off."], []
         if self.calibration_outdated and any(ev.targets for ev in plan.events):
@@ -1030,8 +1031,8 @@ class TwoPhotonEngine(StartsUp):
         if lens.present(cfg) or not cfg["scanner"].get("piezo"):
             return ""
         missing = [words for words, there in (
-            ("how many µm the piezo moves for 1 V, and in which direction (Settings, Scanner)", piezo.um_per_v(cfg) is not None),
-            ("the allowed travel of fine z (Settings, Stage)", stage is not None and (stage.d["axes"].get("z_fine") or {}).get("max") is not None),
+            ("how many µm the piezo moves for 1 V, and in which direction (Program settings, Scanner)", piezo.um_per_v(cfg) is not None),
+            ("the allowed travel of fine z (Program settings, Stage)", stage is not None and (stage.d["axes"].get("z_fine") or {}).get("max") is not None),
             ("the place of the stage, which gives none now", "z_fine" in self.position() if stage is not None else False)) if not there]
         return "; ".join(missing)
 
@@ -1900,6 +1901,7 @@ class TwoPhotonEngine(StartsUp):
         elif not self.process.is_alive() and "digitizer" in self.scan_state and "error" not in self.scan_state["digitizer"]:
             for k in ("scanner", "digitizer"):
                 self.scan_state[k] = {"error": "the acquisition process has ended"}
+            self.shutter_open = None
             self._msg("The acquisition process ended unexpectedly. Check that the shutter is closed, then restart the "
                       "program.", "ERROR")
             self.links["imaging_laser"].do(lambda d: d.set_shutter(False), "shutter")
@@ -2025,6 +2027,8 @@ class TwoPhotonEngine(StartsUp):
             self._msg(data, "WARN")
         elif kind == "resonance":
             self._swings(data)
+        elif kind == "shutter":
+            self.shutter_open = data
         elif kind == "tested":
             self.by_hand.ended(data)
         elif kind == "flicker":
@@ -2051,7 +2055,7 @@ class TwoPhotonEngine(StartsUp):
         elif kind == "display_failed":
             self._msg(f"The live images and traces stopped, the scan goes on: {data}", "ERROR")
         elif kind == "display_paused":
-            journal.write("TIME", f"Live images and traces paused for {data['seconds']:.1f} s: up to {data['unread']} frames waited to be read and "
+            journal.write("TIME", f"Live {data['what']} paused for {data['seconds']:.1f} s: up to {data['unread']} frames waited to be read and "
                                   f"{data['unwritten']} to be written")
         elif kind == "part_started" and job is not None:
             part = job["parts"][data["index"]]
@@ -2209,12 +2213,13 @@ class TwoPhotonEngine(StartsUp):
             d.set_shutter(False)
             return d.status()
         s = self._told_to("imaging_laser", close, look)
+        nm = f"{s['wavelength_nm']:.0f} nm" if s.get("wavelength_nm") else "wavelength not entered"
         if s["shutter"] is None:
             if not self.cfg["scanner"]["shutter_line"]:
                 self._msg("pyRIS cannot close the shutter of the imaging laser, and the microscope has none (scanner.shutter_line): between scans only the "
                           "laser power control keeps the light from the sample.", "WARN")
-            return f"{label}, {s['wavelength_nm']:.0f} nm. pyRIS cannot close its shutter"
-        return f"{label}: shutter closed, {s['wavelength_nm']:.0f} nm. {s['text']}"
+            return f"{label}, {nm}. pyRIS cannot close its shutter"
+        return f"{label}: shutter closed, {nm}. {s['text']}"
 
     def _start_power(self, item) -> str:
         """The driver goes to 0 when it opens; a rotation stage needs a moment for it."""

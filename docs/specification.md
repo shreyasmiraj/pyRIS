@@ -706,7 +706,7 @@ Window, top to bottom (guidelines 5.4):
 | Main buttons | Record (the window's only primary button; from Live, too, which then stops first), Live, Stop, Snapshot, a tick per channel: save it or not |
 | Program icon | the pyRIS logo, for every window and the taskbar: `theme.set_program_icon`, picture in `gui/logo/pyris.ico` (its small sizes are drawn with fewer, thicker lines). The logo for documents is in `docs/logo/`. All in the violet of the theme Carbon (`theme.LOGO`), whatever theme is worn |
 | Opening and closing film | the logo as an iris (`gui/iris.py`, about 1.3 s): its lines are straight, stiff blades, each on a pin on a ring. Before the first window they swing aside from the closed pupil until they are the logo, while the ring turns counter-clockwise; after the shutdown checklist has been closed the same film runs backwards, clockwise. Not when only the profile is changed. It opens in the violet of the logo, because no user is chosen yet (with `--profile USER` in the accent of that user's theme), and closes in the accent of the theme that is worn. A click ends it. **The program is loaded while the logo opens** (`loader.py`, a thread of its own): first what the choice of user and setup needs, then, also during that choice, the modules of the selected setup. The logo stays open until the first part is done, and while the dialog is made. That thread only loads modules and makes no Qt object. So whatever comes before the logo in `main.py`, `gui/iris.py` and `gui/theme.py` must not load pyqtgraph or numpy. No device is open while it plays. The guidelines (5.6) want no animations: this is the only one, a deliberate exception (2026-12-24) |
-| Pages | `PageList` (gui/page_list.py) next to the page stack: icons only (names as tooltips), or icons with names; the button on top or Ctrl+B switches, kept as `display.page_names`. The usual order is that of `MODULES` there, on every computer of every setup, then what else a window has, then Quests; Channels, Devices and Settings stand apart at the lower border (`AT_THE_BORDER`). The pages that a program does not make itself come from `gui/all_pages.py`. Quests and Optics can be on every machine of a setup, switched in *Settings, Pages* (`engine/page_switch.py`, kept in `pages.yaml` beside the rig file). Names that users give the machines: `engine/aliases.py`. An entry can be dragged, or moved with its menu; `display.page_order` keeps the order, empty for the usual one. Locked pages always stand below the others, and an entry is moved only among those of its kind (`in_order`). A page keeps its name in `PAGES` in code and settings; `TITLES` has what the screen says (Acquire: Imaging, ephys: Electrophysiology, Stim: Stimulation). So the row in the list is not the number of the page: `show_page(name)`, `page_list.item(name)`. Icons that labstyle does not have are in `gui/icons/`, drawn for this program in the same line style |
+| Pages | `PageList` (gui/page_list.py) next to the page stack: icons only (names as tooltips), or icons with names; the button on top or Ctrl+B switches, kept as `display.page_names`. The usual order is that of `MODULES` there, on every computer of every setup, then what else a window has, then Quests; Channels, Devices and Settings stand apart at the lower border (`AT_THE_BORDER`). The pages that a program does not make itself come from `gui/all_pages.py`. Quests and Optics can be on every machine of a setup, switched in *Settings, Pages* (`engine/page_switch.py`, kept in `pages.yaml` beside the rig file). Names that users give the machines: `engine/aliases.py`. An entry can be dragged, or moved with its menu; `display.page_order` keeps the order, empty for the usual one. A page that belongs to another computer is not in the list (`hide_page`), nor is one that this setup has nothing for; one that is locked for the moment stays, below the others, and an entry is moved only among those of its kind (`in_order`). A page keeps its name in `PAGES` in code and settings; `TITLES` has what the screen says (Acquire: Imaging, ephys: Electrophysiology, Stim: Stimulation). So the row in the list is not the number of the page: `show_page(name)`, `page_list.item(name)`. Icons that labstyle does not have are in `gui/icons/`, drawn for this program in the same line style |
 | Footer | frame count and thin progress bar, rate, write queue, dropped frames (missing in the camera counter or blank, counted while writing), free disk |
 
 Colour meaning (guidelines 4): blue = main action, selection, an activity running; green = as
@@ -896,9 +896,10 @@ after a restart because devices are opened at start.
 
 - The images keep updating while recording. The camera process hands every frame to the writer first; a
   separate thread then copies the newest frame to shared memory for the
-  window. While recording the live view runs at `display.live_rate_hz` (default 10) at most. When more than
-  6 frames wait in the camera driver or for the disk, it pauses for at least 5 s and continues at half the rate
-  (0.5 per second at least), then speeds up again after 10 s without delay. An error in the display copy only
+  window. While recording the live view runs at `display.live_rate_hz` (default 10) at most. It pauses at once when more than
+  6 frames wait in the camera driver, and when more than 6 wait for the disk and the oldest of them for more than 0.5 s: a disk that
+  is late for a moment is no reason. The pause is 0.5 s, twice as long each time that it was too short, 5 s at most (`PreviewFeeder` in
+  `engine/workers.py`). It continues at half the rate (0.5 per second at least), then speeds up again after 10 s without delay. An error in the display copy only
   ends the live view. `display.live_during_recording` (Imaging, Recording) switches it off, also
   during a recording.
 - Camera and board processes run at Windows high priority, compression below normal.
@@ -991,6 +992,8 @@ after a restart because devices are opened at start.
   right of the image (`ImagePanel(vertical_lut=True)`), so that a low panel keeps its height for the image.
   The histogram shows all possible values (counts 0 to 65,535, two-photon -4,000 to 32,767, ΔF/F 0 to 3, behaviour camera 0 to 255), or with the zoom
   button the part around the limits. Its bins are fixed, so that the curve does not jump from frame to frame.
+- The live images of the two-photon (`ScanPanel.PLAIN`) have a plain strip instead: a histogram 46 px high, below it the values of black and white, and *Auto*, which goes from the
+  darkest to the brightest pixel (issue #850), so that a few very bright pixels show that a PMT is on. Everything else about the limits is as below.
 - "Auto contrast": 0.5 and 99.8 percentile of the image, averaged over about 0.5 s; the image always has these limits. Those drawn in the
   histogram stay until they are off by more than 8 % of its present axis, then they glide there (`_Follower` in `gui/image_panel.py`).
   They do not move while the mouse is on one of them; dragging one switches Auto contrast off. "Full range" goes back.
@@ -1165,6 +1168,8 @@ Issue #665; for users: `docs/human-recordings.md`. Only the data viewer reads su
   person in the place of a marked line. They are the lines of the file up to the error, without what was typed, chosen or given to a command, and cleaned like the rest.
 - **Requests for a feature** (Shreyas, 2026-12-27: pyRIS is for other laboratories too) go the same way: `RequestButton` in the bar of every window, in the start window and in
   the window for a new setup. A new window needs it as well.
+- **Issues in the person's own words** (Shreyas, 2026-12-29) are made with the same button: the person chooses *Feature request* or *Issue* at the top of the window. An issue
+  (`report.of_issue`) has what the report of an error has, except what pyRIS says. What was written for the one choice comes back when the person returns to it.
 - The text is made in a thread, the window blocks nothing, and no browser is started while anything is recorded on the computer.
 
 ## Speed (tools/performance.py)
@@ -1228,6 +1233,7 @@ Issue #665; for users: `docs/human-recordings.md`. Only the data viewer reads su
   into its `COLOR` and applies the style again. Painted items keep the colours they were made with, so an open window is made anew.
   Sizes, fonts, plot lines and image colours are the same in all, and so is the meaning of each colour (tested).
   This departs from the lab's guidelines, which have one look: decided for pyRIS on 2026-12-24.
+  Whoever has chosen none gets `theme.default()`: `default_theme` of the lab's `lab.yaml`, else Carbon (`theme.DEFAULT`). A name that no theme has is told in the log.
 - *Themes of a user* are in `user.yaml` (`themes`: name, the theme it began with, only the changed colours) and go where that file goes. `theme.own` makes
   themes of them: codes that are damaged count as not changed, and the roles that nobody chooses (hover, disabled, text on a fill) follow from the chosen
   ones. `own_theme.problem` holds the rules of the editor: least contrast, and the hue of OK, warning and error. `users.save` keeps what it does not know in the file.
@@ -1324,7 +1330,9 @@ Issue #665; for users: `docs/human-recordings.md`. Only the data viewer reads su
 ## Two-photon engine (engine/twophoton/, gui/twophoton/)
 
 **Processes.** The scanner and the digitizer are in a process of their own (`worker.py`): digitizer, queue, writer thread, file.
-The display gets copies. Slow devices (PMTs, imaging laser, laser power, stage, opto laser) have a thread each (`link.py`).
+The display gets copies, and gives way in steps when the computer falls behind (`Display` in `twophoton/worker.py`, the timer in
+`gui/twophoton/window.py`): first the traces of the ROIs stop, then the images, never the saving. The traces have a gap where they
+stopped. The means of the ROIs are still worked out for a trigger that waits for them. The log says which of the two paused and for how long. Slow devices (PMTs, imaging laser, laser power, stage, opto laser) have a thread each (`link.py`).
 
 **The recording comes first.** The loop of that process only reads a frame, puts it into the queue of the writer and hands a reference to the
 display thread; it waits for neither. When more than 0.5 s of frames (and more than 6) wait to be read or written, live images and traces pause until this
@@ -1406,7 +1414,7 @@ that leaves less than `alazar.rearm_samples` until the next trigger. If the card
 one frame. Files, display, traces, opto log and all numbers of frames count what is saved; `swept_lines`, `scan_rate_hz` and `look_rate_hz` what the scanner
 makes. The digitizer reads frames of `swept_lines` lines, so the program of the FPGA card stays the same; y galvo and piezo get one value for each swept
 line. The loop adds in whole numbers (int32) and rounds once. If the digitizer lost some scans, their frame is the mean of the others and the program says how
-many such frames there are; a frame of which nothing came is a lost one. Find reference and the size of a pixel use frames before they are averaged; the PSF page and the
+many such frames there are; a frame of which nothing came is a lost one. Find reference and the size of a pixel use frames before they are averaged; the PSF section and the
 calibration of the opto scan head average nothing. `averaging.lines` and `averaging.frames` switch it off for a setup, whatever `acquisition` says; then plan,
 waveforms and `.ini` are the same as without this function. Never run on hardware.
 
@@ -1447,17 +1455,23 @@ the overlay of the reference; a smaller region keeps the same proportions (`Scan
 only how it looks: files, snapshots and ROI coordinates stay in pixels. A circle is drawn round on the screen, so in pixels it is
 wider than high (`Region.aspect`).
 
-**Channels that are recorded.** The ticks above the images set `TwoPhotonEngine.saved_channels`. `start_recording` copies it into the job, so all
+**Channels that are recorded.** The ticks in Settings, Recording, set `TwoPhotonEngine.saved_channels`. `start_recording` copies it into the job, so all
 files of a recording have the same channels; the digitizer always reads all, and `Writer` writes those of `part["channels"]`. A channel
 without the tick is shown with words above its image (`ImagePanel.set_mark`), side by side with the others also if *Overlay* is on, without the last frame, its histogram and the traces once no new ones come (`_clear_unsaved`), and has no `.bin`, no `.ini` and no reference image; `_acq.json` names it in
 `channels_not_recorded`. *Find reference* then compares only the channels that the reference has. No channel ticked: a recording without images. The
 scan runs all the same, since the shutter line of the FPGA is the start trigger.
 
-**Flip of the view.** `display.flip_x` and `flip_y` (Settings, Image view) mirror how the images of all PMTs are shown, for a microscope whose
+**Viewer and Settings (issue #850).** The first page of the two-photon window (`gui/twophoton/window.py`) has two views on top of each other: the viewer with what is used while
+the animal waits, and `SystemSettings` (`system_settings.py`), one list of nine sections with nothing below them. What applies at once and is chosen before an experiment is there;
+wiring, limits and what needs a restart stay under Program settings (the gear). The sections Averaging, Z series and Image view of the gear page moved there as `LiveFields`, with the
+same keys of the configuration, so profiles did not change. The panels Stage and Saved locations are beside the images only while *Stage and locations* is pressed
+(`display.places`), and the traces only until *Hide traces* (`display.traces`). The PSF page became a section; it is built when it is first opened.
+
+**Flip of the view.** `display.flip_x` and `flip_y` (Settings, Scan) mirror how the images of all PMTs are shown, for a microscope whose
 image comes out mirrored. Both PMTs flip together, as they come from the same scan. It is done in the view alone (`ImagePanel.set_flip` turns the
 axes of the view round), so ROIs, imaging region, opto targets and clicks keep their pixels of the scan, and a go-to or the laser goes to the same
 place as before. Thumbnail and data viewer are flipped with it, and so are the map of the saved locations and the
-arrows for x, y and rotation: "right" is to the right on the screen. The curves and sections of the PSF page keep the axes of the scan.
+arrows for x, y and rotation: "right" is to the right on the screen. The curves and sections of the PSF keep the axes of the scan.
 Nothing that is saved is flipped: `.bin`, ROI and reference files, snapshots. The words "View flipped" stand above each image, and the
 `.ini` notes it (`pyris.view_only_flip_x`, `pyris.view_only_flip_y`).
 
@@ -1628,9 +1642,9 @@ meanwhile does not start the time anew. An MPC-200 says nothing during a move, s
 before and after each move, in a thread of its own: "the same" is a correlation above 0.9 of that between two halves of the images of one place, "another" below 0.6, and nothing is said in between or where the halves are
 not alike (0.3). It tells after such a stop whether the stage did stand still, and warns if the position changed and the image did not; an image alone ends no recording and no series. Critical warnings go through
 `engine.alarms` to a window in front of all others (`base_window._show_alarm`), also those of everything else that moves (below). The piezo and a focus lens give no position, so nothing of this can see them. Jobs and z series that are under way end with an error. Stop goes before everything that waits, drops the moves that wait, and has to be
-confirmed by the controller (three tries); z is stopped first. All this lowers the risk; it cannot rule out a collision. The commands of the MCM5000 have no
-checksum, so two senders on one serial line can garble a move into another valid one. So as long as `stage.shared_line` is
-not `false`, moving the stage with pyRIS is locked (`devices.locked`), and that is how every setup starts. It is one lock for everything that moves the stage
+confirmed by the controller (three tries); z is stopped first. All this lowers the risk; it cannot rule out a collision. The PC is connected to the MCM5000 with
+a USB cable, and the control box does not share that line (corrected 2026-12-29; one shared RS232 line was assumed before, hence the name of the setting). Both
+can still order moves, and what the controller does if both do so at once is not known. So as long as `stage.shared_line` is not `false`, moving the stage with pyRIS is locked (`devices.locked`), and that is how every setup starts. It is one lock for everything that moves the stage
 (arrows, *Go to*, *Move there*, *Calibrate*, a search in depth, z series, recordings at several locations): their buttons are grey and say on hover to use only
 the physical controller, and the engine and the device refuse too. A real stage is not even opened, because asking for the position is sending as well; it
 then gives no positions. The simulated stage shows them. What moves nothing still works: *Set origin*, the relative z, the reference images, and *Measure shift* in x and y.
@@ -1668,7 +1682,7 @@ comes from, in the heading of this part, which is a line that is there anyway: S
 reads the counts of all five motors (`Stage.counts`; `counts_once` if the stage is not open, which opens the port for this reading alone). It sends only `?8` (encoder)
 and `?0` (steps that were ordered), with at least 50 ms for each command, as Iris and Thorlabs' own program do. At the very end of its travel a motor answers `LL` or `UL` instead of a number: the user moves it back a little and reads again. While the stage is
 locked, `begin` and `read` need `hands_off` for each reading: the user says that nobody touches the control box and that Iris is closed. The box may stay connected, its display and Iris read side by side too; the tick goes out after each. The lock stays as it is.
-Two readings in a row, of at most four, have to agree within 3 counts, encoders and steps: an answer that was garbled or meant for the display of the box is not taken. The motor is the one that counted most; if another moved by more than 5 % of it, the measurement is refused. The counts are the mean
+Two readings in a row, of at most four, have to agree within 3 counts, encoders and steps: a single wrong answer is not taken. The motor is the one that counted most; if another moved by more than 5 % of it, the measurement is refused. The counts are the mean
 of the way there and the way back; more than 2 % between them is a warning. z has to be moved up, which gives its direction. The travel is what lies between the two ends that the
 user went to. pyRIS reads the encoder and orders steps, and one µm is not the same number of both (Iris: x 2 counts, 25.6 steps), so an axis has `counts` and `steps`, both from
 the same move (`steps_of`). Before a move the driver asks for both. If they put the axis at places that differ by more than `unexpected_um`, it refuses, because wrong numbers or a lost zero would send the stage somewhere else. A measurement within 5 % of the entered counts, and with the same steps for each count, confirms the entered numbers instead of replacing them. New counts take out a travel that was entered for others, and without one the real stage is not opened. *Enter in the settings* saves for the next start.
@@ -2367,9 +2381,9 @@ ported; its sensor is (`drivers/ball/rotary_encoder.py`).
   is low when one is due, it is left out. They are timed by the computer, to some milliseconds; what counts is the recorded signal.
 - **Playback**: perturbation, visual flow and running of an `.lvd` file from the sample before its shutter opens, clocked by the board and
   started by the trigger input. The running of the animal is given out meanwhile. Then feedback again. Stop, an error and closing set 0 V.
-- **Settings in the `.ach` file** (`status.py`): the controller writes `vr_controller_file` every second and after each change, the
+- **Settings in the `.ach` file** (`status.py`): the controller writes `vr_controller_file` every 10 s and after each change, the
   auxiliary recorder reads it when a recording starts and when it has ended. The later values have the names of LabVIEW, those that were
-  different at the start are in `pyris.at_start.` lines. A file older than 5 s is not used, with a warning in the log. Simulated programs
+  different at the start are in `pyris.at_start.` lines. A file older than 30 s is not used, with a warning in the log. Simulated programs
   use a file of their own.
 - **Starting** works through the checklist (`engine/startup.py`): the sensor is there, the board is there and its outputs are at 0 V.
 - **Closing** works through the checklist (`engine/shutdown.py`): outputs, settings for the recorder, sensor, board. It says so if the outputs
@@ -2653,7 +2667,7 @@ Shreyas, 2026-12-24: for DBS and patch clamp, controlled like the stage of the t
 the one of the lab's protocol (Jordan 2021): Luigs & Neumann Mini 25, SM-5.
 
 - **Two senders:** the hand control has its own way into the control box, and every message of the serial line has a checksum. So the two cannot garble each
-  other, as they can on the shared line of the MCM5000. They can still move it at the same time: a movement that pyRIS did not order during a
+  other. They can still move it at the same time: a movement that pyRIS did not order during a
   way ends the way and leaves it to the hand control. Whether the hand control works while the PC is connected is not known (to-do lists), so the
   connection is given back with *Leave to the hand*.
 - **Small steps** (`engine/manipulator.py`): the box has no command that ends by itself when the PC falls silent. A way is therefore ordered in steps of

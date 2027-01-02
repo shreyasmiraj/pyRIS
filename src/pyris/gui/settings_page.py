@@ -189,16 +189,17 @@ def own_ending(cfg: dict, usual: str) -> list[_Field]:
 
 
 def nwb_file(cfg: dict) -> list[_Field]:
-    """Not for a page or a Listener: there it depends on the program with the images."""
-    return [] if not nwb.can(cfg) else [_Field(("nwb",), "Make an NWB file of each recording, after it", "bool",
+    """Not for a page or a Listener: there it depends on the program with the images. Hidden for now: only a profile that has it switched on shows it, so that
+    it can be switched off."""
+    return [] if not nwb.can(cfg) or not cfg["nwb"] else [_Field(("nwb",), "Make an NWB file of each recording, after it", "bool",
                   tip="One file with the whole recording, which programs of other laboratories can open. It is made after the recording; the raw "
                       "files stay, so it needs up to twice the space")]
 
 
-def record_nwb(raw: str) -> _Field:
-    """raw: the endings of the usual files."""
-    return _Field(("storage", "record_nwb"), "Record images straight into NWB", "bool",
-                  tip=f"One file per channel, for example S1-T350001_ch525.nwb, with its settings inside, instead of {raw}. It is as fast.")
+def record_nwb(cfg: dict, raw: str) -> list[_Field]:
+    """raw: the endings of the usual files. Hidden like nwb_file."""
+    return [] if not cfg["storage"].get("record_nwb") else [_Field(("storage", "record_nwb"), "Record images straight into NWB", "bool",
+                  tip=f"One file per channel, for example S1-T350001_ch525.nwb, with its settings inside, instead of {raw}. It is as fast.")]
 
 
 class CameraModes(_Field):
@@ -473,7 +474,7 @@ def default_sections(cfg):
         *volumes(cfg),
         ("Shutters", ("shutters",), RESTART, "shutters"),
         ("Storage", ("storage",), LIVE, [
-            *file_limit(), record_nwb(".wid and .wii"),
+            *file_limit(), *record_nwb(cfg, ".wid and .wii"),
             _Field(("storage", "max_lost_percent"), "Stop at the next file if more frames than this were lost",
                    "float", lo=0, hi=100, decimals=2, suffix=" %"),
             _Field(("storage", "disk_mb_per_s"), "Speed of one drive", "int", lo=10, hi=100000, suffix=" MB/s",
@@ -513,6 +514,80 @@ def _check_leds(cfg):
     for j, suffix in enumerate(suffixes):
         if suffix in suffixes[:j]:
             raise ValueError(f"LED {j}: the file suffix {suffix} belongs to another LED already.")
+
+
+def fields_grid(page: QtWidgets.QWidget, fields: list) -> tuple[QtWidgets.QGridLayout, int]:
+    """Puts the fields on the page, two in a row. Gives the layout and its last row."""
+    grid = QtWidgets.QGridLayout(page)
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setHorizontalSpacing(10)
+    grid.setVerticalSpacing(10)
+    for k in (0, 1):
+        grid.setColumnStretch(k, 1)
+    r = c = 0
+    for f in fields:
+        if c == 1 and (f.new_row or f.kind in WIDE):
+            r, c = r + 1, 0
+        if f.kind in WIDE:
+            grid.addWidget(f.cell(), r, 0, 1, 2)
+            r += 1
+            continue
+        grid.addWidget(f.cell(), r, c)
+        c += 1
+        if c == 2:
+            r, c = r + 1, 0
+    return grid, r
+
+
+class LiveFields(QtWidgets.QWidget):
+    """Fields of one top-level setting that count as soon as they are changed. For those that need no restart, on the settings page of one system."""
+
+    def __init__(self, cfg: dict, key: str, fields: list, changed, may_save=None):
+        """changed(key): it was. may_save(old, new): as of SettingsPage. Fields that are ticked, or numbers."""
+        super().__init__()
+        self.cfg, self.key, self.fields, self.changed, self.may_save, self._loading = cfg, key, fields, changed, may_save, False
+        grid, r = fields_grid(self, fields)
+        self.msg = theme.Status()
+        self.msg.hide()
+        grid.addWidget(self.msg, r + 1, 0, 1, 2)
+        for f in fields:
+            locked = labformats.fixed(cfg, *f.path)
+            f.widget.setEnabled(not locked)
+            f.widget.setToolTip(lab_lock.WORDS if locked else lab_lock.limit(cfg, f.path, f.widget, f.tip) or f.tip)
+            if f.kind == "bool":
+                f.widget.toggled.connect(self._apply)
+            else:
+                f.widget.setKeyboardTracking(False)
+                f.widget.valueChanged.connect(self._apply)
+        self.load()
+
+    def load(self) -> None:
+        self._loading = True
+        for f in self.fields:
+            f.load(self.cfg)
+        self._loading = False
+
+    def showEvent(self, ev) -> None:
+        self.load()
+        super().showEvent(ev)
+
+    def _apply(self, *_) -> None:
+        if self._loading:
+            return
+        self.msg.hide()
+        new = {**self.cfg, self.key: copy.deepcopy(self.cfg[self.key])}
+        for f in self.fields:
+            _set(new, f.path, f.value())
+        if self.may_save is not None and not self.may_save(self.cfg, new):
+            return self.load()
+        try:
+            save_overrides(self.cfg, {self.key: new[self.key]})
+        except (OSError, ValueError) as error:
+            self.msg.set("error", f"Could not save: {error}")
+            self.msg.show()
+            return self.load()
+        self.cfg[self.key] = new[self.key]
+        self.changed(self.key)
 
 
 class SettingsPage(QtWidgets.QWidget):
@@ -570,24 +645,7 @@ class SettingsPage(QtWidgets.QWidget):
             if spec == "shutters":
                 self._build_shutters(page)
             else:
-                grid = QtWidgets.QGridLayout(page)
-                grid.setContentsMargins(0, 0, 0, 0)
-                grid.setHorizontalSpacing(10)
-                grid.setVerticalSpacing(10)
-                for k in (0, 1):
-                    grid.setColumnStretch(k, 1)
-                r = c = 0
-                for f in spec:
-                    if c == 1 and (f.new_row or f.kind in WIDE):
-                        r, c = r + 1, 0
-                    if f.kind in WIDE:
-                        grid.addWidget(f.cell(), r, 0, 1, 2)
-                        r += 1
-                        continue
-                    grid.addWidget(f.cell(), r, c)
-                    c += 1
-                    if c == 2:
-                        r, c = r + 1, 0
+                grid, r = fields_grid(page, spec)
                 if name in (parts or {}):
                     grid.addWidget(parts[name], r + 1, 0, 1, 2)
                 grid.setRowStretch(r + 2, 1)
