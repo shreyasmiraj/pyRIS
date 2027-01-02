@@ -241,6 +241,8 @@ has to be measured anew, and pyRIS says so.
   they apply after a restart.
 - **Imaging laser:** the viewer shows whether the shutter of the microscope is open, and sets the power, with a half-wave plate on a rotation stage or a Pockels cell. The wavelength
   is in Settings, *Recording*. pyRIS shows a button for the shutter of the laser only if it is connected to the laser.
+- **A laser that is run by hand:** there is a button for the shutter of the microscope. Live and Record open it, Stop closes it. During Live the button closes and opens it.
+  Without a scan it asks first, because the beam then stays at one place of the sample. The PMTs have to be off, and the shutter closes after 1 minute.
 - **PMTs:** gain for each. One press switches all PMTs on or off whose channels are recorded. In Settings, *Detectors*, each one is switched alone.
 - **Opto laser:** its power.
 - A button is green while its PMT, laser shutter or opto laser is on.
@@ -981,6 +983,16 @@ Usually measured once on a day of recordings:
 From then on the program shows mW, saves them with every recording, and refuses more than the limit for animals (`power.max_power_mw`,
 now 75 mW). With a laser of few and strong pulses there is a limit in [nJ for each pulse](three-photon.md#energy-of-a-pulse) as well. The Imaging page says when the power
 was not measured today. The log keeps every measurement with date, time, wavelength and meter.
+
+**A wave plate that is turned in steps** (`waveplate-by-steps`). Its driver knows neither where the least light is nor how many counts a degree has, so at first there is no power in %:
+
+- The panel *Laser and detectors* turns the plate back and forwards by the counts that you type. The files say "not known" for the power, and **no limit in % or mW holds**.
+- *Measure*, with the meter connected, first finds the places with the least and the most light. It turns the plate step by step over a whole wave of the light, checks
+  what it found, and then measures as above. Turn to little light before, so that the sensor does not get too much at the first reading.
+- Without a connected meter turn the plate yourself, and press *Least light here* and *Most light here*.
+
+From then on the power is set in %, with all limits. If the controller of the plate was off, or something else has turned it, pyRIS notices that when it starts, forgets both places
+and says so. *Mark again* forgets them, too.
 
 Outside of the wavelengths that a sensor is made for it shows too little, so pyRIS refuses to measure there. Above 1,100 nm the page asks for these wavelengths, if the meter does not tell them.
 
