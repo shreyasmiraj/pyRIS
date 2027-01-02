@@ -1831,6 +1831,20 @@ Between two steps a straight line, above the last one the same share. `mw_at` an
 of the highest off a straight line give a warning: the percentages are those of the light, so the angle or voltage with the least light has changed. A
 measurement without light on the sensor is kept, but not used. `.ini`: `pyris.laser_power_mw`, `pyris.laser_power_measured`; `_acq.json`: `laser_power_measured`, with all steps.
 
+**Wave plate in steps** (`plate.py`, `drivers/power/rotation_stage_steps.py`). Without marks `status()` has no `percent`, and `engine.percent` is None: never 0, which would say that it is
+dark. Steps are refused while it turns, above `power.max_step_counts`, below 1 count, and of 0 counts (that means "without an end" to the controller). The limits for one photon and for the
+energy of a pulse then allow no light. The two marks are 45° of a half-wave plate apart, or 90° of a quarter-wave plate; the light over the counts is a squared sine either way.
+`PowerMeasurement._find_marks` reads the meter after each step of `power.step_counts`, forwards only, until `find()` fits one wave over more than a whole period with at least 8 steps in each.
+It ends before a step that the sensor would not take. Too large steps would make a slow wave out of a quick one, so four places between the readings have to fit, too.
+If anything fails the plate goes back to where it stood, with the shutter closed. The marks are in `waveplate_marks.yaml` beside the rig file with the last ordered count. On connecting, a
+count that is elsewhere by more than 0.2°, or 0 or 200000 (counter begun anew), deletes them. Only at 0 pyRIS gives the place a number, 200000 as the LabVIEW program: any other count stays,
+because a lab can have its powers written down by them.
+
+**Shutter of the microscope by hand** (`engine.set_scan_shutter`). During Live, where the beam moves. Not during a recording, whose start signal it is. If it cannot be switched the scan ends.
+Without a scan (`HandTests.shutter`) the beam stands still: the panel asks each time, the PMTs have to be off, and the acquisition process closes it after 60 s, also if the window hangs.
+It closes at once if a PMT is on, and before a scan starts. While it is open the power is not raised and the wave plate not turned. With a limit for one photon or for the energy of a pulse
+the power has to be known.
+
 The Thorlabs driver uses their library TLPM (from Optical Power Monitor) and has not been tried with a meter. The meter is only connected while the
 page uses it, since one program at a time can have it. In the simulation 180 mW and the light of the room are recovered within 2 %.
 
@@ -1906,6 +1920,10 @@ that thread for the first z series, and the 3D window when it is first opened: s
   dendrites also one trained with z series of the lab. A second look is learned for one network and lies in its .onnx file (`metadata_props`), so it is copied, used and taken back
   with it. The network still decides where a spine may be: only marks of at least 0.3 are looked at again, once each, and only those with the size of a spine and a dendrite beside them.
   It is asked about a piece of 64 × 64 pixels around the mark. Pieces of 128 × 128 told spines no better (82 against 81 of 100 pairs, 312 marks) and took 3.4 times as long.
+- *The network that comes with pyRIS* (`models/spines/dendrites_and_spines.onnx`, 35 MB; a wish of the lab, 2026-12-30): the 3D view and *Spine by me* work without a file of one's own. It is the public
+  `DeepD3_32F` (CC BY 4.0) for the spines, joined (`network.Joined`) with a network for the dendrites that the lab trained further from it, and a second look from 636 answers. The file holds weights, no images,
+  names or dates of recordings. Weights of 1000 numbers and more are kept with 16 bit, 35 MB in place of 69: in a made-up stack the same 48 spines, the probability of each within 0.0002, and single voxels of dendrites at most 4 of
+  255 off. `networks.of_pyris` gives it only if neither the shared folder nor `models/spines/` has another one.
 - The 3D view (`reconstruct.py`, a process of its own) takes over what the check has found, or does it first. The process is ended when a recording begins,
   not only held: some of its steps take seconds and gigabytes. Afterwards it goes on with the step that it was at. Results are not saved meanwhile either.
 - **Chosen dendrites** (`engine/twophoton/dendrite.py`, `Plan.ways`): a second job with a folder of its own cuts them out of the images of the first one, so both stay and nothing is read
@@ -2028,6 +2046,9 @@ main program; files as before (`.lvd`). Song detection, playback, error handling
   (`board.py`, up to 30 s) for the stimulation, the training and the live traces, about 0.1 ms after they were read, and its finisher thread names and describes the file. Unread samples are never overwritten: the
   driver reports an error, listening ends, and what was read before is saved. The display has its own copy, above 2 kHz only the lowest and the highest value of each
   millisecond (`SHOWN_HZ`): at 100 kHz and 7 channels drawing all samples took half a second at a time and 450 MB.
+- **Live traces** (`rolling.py`): each picture takes only the samples that have come since the last one and puts the lowest and the highest of each stretch, about one pixel wide,
+  into a list that goes on; 60 s cost no more than 10 s. A stretch always begins at the same sample, the right edge goes on by the clock (30 ms behind the newest sample) and the limits of a
+  plot stay while the signal is within them and fills half of them: otherwise the lines and axes tremble. At most 20 pictures per second and a quarter of the time (`PICTURE_S`, `DRAWING`).
 - **Highest rate** (`engine/sampling.py`): `limits` of the driver after `open()`, on an NI board `ai_max_single_chan_rate`, `ai_max_multi_chan_rate` (shared by all channels) and
   `ai_simultaneous_sampling_supported`. `fastest(n)` is shown on the Channels page, for the table as it is, and in the settings. `use_channels` and Apply refuse what is above it;
   at the start of listening the driver decides, so that a wrong number of a board never keeps a setup from recording.
@@ -2297,6 +2318,12 @@ to use it: `quests.md`.
   decided by a hash of their names; so the new name says how the old one was sorted and whether it is kept apart (`networks.number`), else a network would be tested with what it learned from.
   What comes back is not trusted: names of files are compared with those that we give, the weights (Python's pickle) may name nothing but tables of numbers, and each network is tried before it is used.
   Packing and opening is a process of its own, started and ended by the thread of the page *Training*, as a training is.
+  *Google Colab* (`tools/quests/train_on_colab.ipynb`; a wish of the lab, 2026-12-28: any quest, one zip, no graphics card at the lab). A zip with answers also has the programs of the version that wrote it,
+  so nothing else has to be fetched there and the versions fit. pyRIS leaves them out when it opens a zip, and only runs its own. The notebook has as little as possible in it: it asks for the zip, installs
+  the same packages as *Install* (tested), all from conda-forge, and starts `trainer.py`. The zip for the way back is written anew after each quest, because Google may end the session at any time.
+  A lab without a graphics card has no programs to choose the first network with. So the notebook
+  takes a public one by itself where the zip has none (`--public`, `networks.PUBLIC`; a wish of the lab, 2026-12-30), loaded from its makers, because that of Cellpose may not come with pyRIS (CC-BY-NC). The one of DeepD3 is
+  compared with the checksum on its page. Its licence is said each time. A first network that nobody has trained further does not come back.
 - **Label a folder** (`choice.label`; a wish of the lab, 2026-12-28): the same kind of process, with the newest network of a quest. The table is written beside its place and moved there when it is
   complete: half a table would look like a whole one. Only for *Choose an answer*; points and outlines have their own ways to be used.
 - **Place a template** (`template.py`, `placing.py`, `tools/quests/train_place.py`; a wish of the lab, 2026-12-28, for ROIs on widefield images). Where it lies are five numbers, `[a.re, a.im, b.re, b.im, mirrored]`:

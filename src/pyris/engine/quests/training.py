@@ -32,9 +32,13 @@ from ..savefile import write_bytes
 from . import choice, files, networks, own, parcel, sources, turns
 
 TRAINER = REPO_ROOT / "tools" / "quests" / "trainer.py"
+NOTEBOOK = "tools/quests/train_on_colab.ipynb"
+COLAB = f"https://colab.research.google.com/github/KellerLabFMI/pyRIS/blob/HEAD/{NOTEBOOK}"  # opens it. HEAD: the default branch, whatever it is called
 KEPT = REPO_ROOT / "data" / "quest_training.json"  # on this computer: which Python, and whether it trains by itself
 PLACE = Path.home() / "pyris_training" / "programs"  # where Install puts them
-PACKAGES = ("python=3.11", "deeplabcut>=3.0", "cellpose=3.1", "pytorch=2.5.*=cuda126*", "onnx", "onnxruntime", "h5py", "timm")
+# With exact versions they are found in half a minute; with "at least 3.0" it took seven (2026-12-28), which Google Colab would do each time
+# jasper: opencv 4.12.0 cannot be loaded with a newer one, though it says so nowhere
+PACKAGES = ("python=3.11", "deeplabcut=3.0.3", "cellpose=3.1.1.3", "pytorch=2.5.1=cuda126*", "onnx=1.18", "onnxruntime", "h5py", "timm", "opencv=4.12.0", "jasper=4.2.8")
 INSTALLERS = ("micromamba", "mamba", "conda")
 LOOK_S = 30.0  # until the answers in the shared folder are counted again
 STATE_S = 2.0  # the same while something is trained, only for how far it is
@@ -378,7 +382,8 @@ class Training:
                 if self.by_itself and self._program is None and self._tasks.empty() and not self._again:
                     self._begin_by_itself()
             except Exception as error:  # said, and the page goes on
-                self.busy = self.busy if self._program is not None else ""
+                if self._program is None:
+                    self.busy = self.game = ""
                 self._line(f"{type(error).__name__}: {error}")
                 self.say(f"Training: {error}", "WARN")
 
@@ -439,8 +444,8 @@ class Training:
         self._line("")
         if what in ZIPS:
             self.zip = "", ""
+        self.busy, self.game, self.ending, self._recorded = what, game, False, False  # first: the program may be quick
         self._program = Program(command, self._line, env or _surroundings(self.python))
-        self.busy, self.game, self.ending, self._recorded = what, game, False, False
         self._before = networks.state(self.folder, game) if what == "train" else {}
 
     def _stop(self) -> None:

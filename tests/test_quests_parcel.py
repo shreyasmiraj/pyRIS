@@ -1,13 +1,16 @@
 """The answers of the Quests in a zip for a training on another computer, and the networks back (engine/quests/parcel.py)."""
 
+import hashlib
 import io
 import json
 import os
 import pickle
 import random
 import shutil
+import subprocess
 import sys
 import time
+import types
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,6 +72,9 @@ def everything(file) -> bytes:
     with zipfile.ZipFile(file) as z:
         for name in z.namelist():
             data = z.read(name)
+            if name.startswith(parcel.PROGRAMS):  # public
+                assert data == (ROOT / name.removeprefix(f"{parcel.PROGRAMS}/")).read_bytes()
+                continue
             out += name.encode() + b"\n"
             if name.endswith(".npz"):
                 with zipfile.ZipFile(io.BytesIO(data)) as inner:
@@ -136,6 +142,20 @@ def test_answers_there_are_the_same(lab, tmp_path):
     assert not list(tmp_path.glob("n.zip*"))
 
 
+def test_the_zip_has_the_programs_for_the_training(lab, tmp_path):
+    """They run without the rest of pyRIS, and pyRIS itself takes none of them out of a zip."""
+    parcel.pack_answers(lab, tmp_path / "a.zip", **NEVER)
+    with zipfile.ZipFile(tmp_path / "a.zip") as z:
+        z.extractall(tmp_path / "elsewhere", [n for n in z.namelist() if n.startswith(parcel.PROGRAMS)])
+    root = tmp_path / "elsewhere" / parcel.PROGRAMS
+    assert not (root / "src" / "pyris" / "gui").exists() and (root / "LICENSE").is_file()
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    got = subprocess.run([sys.executable, str(root / "tools" / "quests" / "trainer.py"), "--check"], capture_output=True, text=True, env=env, cwd=tmp_path)
+    assert "missing" in json.loads(got.stdout), got.stderr
+    parcel.unpack(tmp_path / "a.zip", tmp_path / "there", **NEVER)
+    assert not (tmp_path / "there" / "programs").exists()
+
+
 def test_a_recording_comes_first(lab, tmp_path):
     with pytest.raises(InterruptedError):
         parcel.pack_answers(lab, tmp_path / "a.zip", rests=lambda: True)
@@ -169,7 +189,7 @@ def rewritten(source, out, add=None, about=None):
 
 @pytest.mark.parametrize("add, about, words", [
     ({"../outside.npz": b"x"}, None, "does not belong"), ({"/outside.npz": b"x"}, None, "does not belong"), ({"pose/networks/../../x.onnx": b"x"}, None, "does not belong"),
-    ({"quest.py": b"x"}, None, "does not belong"), ({"pose/networks/run.py": b"x"}, None, "does not belong"),
+    ({"quest.py": b"x"}, None, "does not belong"), ({"programs/pyRIS/src/../../x.py": b"x"}, None, "does not belong"), ({"pose/networks/run.py": b"x"}, None, "does not belong"),
     (None, {"version": 99}, "another version"), (None, {"format": "x"}, "not written by Quests"), (None, {"games": {"../x": {}}}, "not written by Quests")])
 def test_other_files_are_refused(lab, tmp_path, add, about, words):
     parcel.pack_answers(lab, tmp_path / "a.zip", **NEVER)
@@ -334,7 +354,143 @@ def test_without_a_first_network_it_says_what_to_do(lab, tmp_path, trainer, monk
     monkeypatch.setattr(trainer, "tell", said.append)
     monkeypatch.setattr(trainer, "missing", lambda game: [])
     assert trainer.train_zip(tmp_path / "a.zip", tmp_path / "work") == 1
-    assert any("no network to begin with" in words and "--begin" not in words for words in said), said
+    assert any("no network to begin with" in words and "--begin cells" in words for words in said), said
+
+
+def test_a_first_network_can_be_named_there(lab, tmp_path, trainer, monkeypatch):
+    """A lab without a graphics card cannot put one into its folder. What nobody has trained is not taken back."""
+    own.write(lab, own.Quest("cells-nuclei", "Nuclei", images="x"), new=True)
+    answer(lab, "cells-nuclei", "northlab-1", "S1", "Anna")
+    parcel.pack_answers(lab, tmp_path / "a.zip", ["cells-nuclei"], **NEVER)
+    for end in (".onnx", ".pth"):
+        (tmp_path / f"first{end}").write_bytes(b"network")
+    begun, said = [], []
+    monkeypatch.setattr(trainer, "tell", said.append)
+    monkeypatch.setattr(trainer, "missing", lambda game: [])
+    monkeypatch.setattr(trainer, "card", lambda: ("Card 1", ""))
+    monkeypatch.setattr(trainer.Trainer, "train", lambda self, game, answered: begun.append((game, self._network(game)[1]["trained_as"])) or self._now.discard(game) or True)
+    assert trainer.train_zip(tmp_path / "a.zip", tmp_path / "work", first=[("cells", tmp_path / "first.onnx")]) == 0, said
+    assert begun == [("cells-nuclei", "first")] and not (tmp_path / "a_networks.zip").exists()
+
+
+@pytest.mark.parametrize("arrives", (True, False))
+def test_a_public_network_is_taken_if_there_is_none(lab, tmp_path, trainer, monkeypatch, arrives):
+    """Without it only the quests that need it are left out."""
+    own.write(lab, own.Quest("cells-nuclei", "Nuclei", images="x"), new=True)
+    own.write(lab, own.Quest("choice-dark", "Dark?", choices=("no", "yes"), images="x"), new=True)
+    for game in ("cells-nuclei", "choice-dark"):
+        answer(lab, game, "northlab-1", "S1", "Anna")
+    parcel.pack_answers(lab, tmp_path / "a.zip", ["cells-nuclei", "choice-dark"], **NEVER)
+
+    def exported(command, **_):
+        assert command[2] == "cyto3"
+        for end in (".onnx", ".pth"):
+            Path(command[-1]).with_suffix(end).write_bytes(b"network")
+        return SimpleNamespace(returncode=0 if arrives else 1)
+    begun, said = [], []
+    monkeypatch.setattr(trainer.subprocess, "run", exported)
+    monkeypatch.setattr(trainer, "tell", said.append)
+    monkeypatch.setattr(trainer, "missing", lambda game: [])
+    monkeypatch.setattr(trainer, "card", lambda: ("Card 1", ""))
+    monkeypatch.setattr(trainer.Trainer, "train", lambda self, game, answered: begun.append(game) or self._now.discard(game) or True)
+    assert trainer.train_zip(tmp_path / "a.zip", tmp_path / "work", public=True) == (0 if arrives else 1), said
+    assert set(begun) == ({"cells-nuclei", "choice-dark"} if arrives else {"choice-dark"}) and any("CC-BY-NC" in words for words in said)
+
+
+def test_what_is_loaded_is_what_was_published(tmp_path, trainer, monkeypatch):
+    (tmp_path / "there.h5").write_bytes(b"network" * 1000)
+    public = networks.Public("DeepD3_32F", "DeepD3", "free", (tmp_path / "there.h5").as_uri(), hashlib.md5(b"network" * 1000, usedforsecurity=False).hexdigest())
+    (tmp_path / "here").mkdir()
+    said = []
+    monkeypatch.setattr(trainer, "tell", said.append)
+    monkeypatch.setattr(trainer, "LOAD_AGAIN_S", 0)
+    assert trainer.load(public, tmp_path / "here").read_bytes() == b"network" * 1000
+    (tmp_path / "there.h5").write_bytes(b"network" * 999)
+    with pytest.raises(SystemExit, match="did not arrive"):
+        trainer.load(public, tmp_path / "here")
+    (tmp_path / "there.h5").unlink()
+    with pytest.raises(SystemExit, match="could not be loaded"):
+        trainer.load(public, tmp_path / "here")
+    said.clear()
+    monkeypatch.setattr(trainer.time, "sleep", lambda s: (tmp_path / "there.h5").write_bytes(b"network" * 1000))  # the site answers again
+    assert trainer.load(public, tmp_path / "here").is_file() and len(said) == 2
+    assert all(n.licence and (n.url.startswith("https://") and len(n.md5) == 32 or not n.url) for n in networks.PUBLIC.values())
+
+
+# ---------------------------------------------------------------------- Google Colab
+def steps():
+    notebook = json.loads((ROOT / training.NOTEBOOK).read_text(encoding="utf-8"))
+    return ["".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"]
+
+
+def test_colab_gets_the_same_programs_as_pyris_installs():
+    known = {}
+    exec(next(line for line in steps()[1].splitlines() if line.startswith("PACKAGES")), known)
+    assert tuple(known["PACKAGES"]) == training.PACKAGES and '"-c", "conda-forge", "--override-channels"' in steps()[1]
+
+
+@pytest.mark.parametrize("written", ("lab/our.zip", "/lab/our.zip", "lab", " lab/ ", "{drive}/lab", "'{drive}/lab/our.zip'", "lab/none.zip"))
+def test_the_zip_is_found_anywhere_in_the_drive(lab, tmp_path, monkeypatch, written):
+    drive = tmp_path / "drive" / "MyDrive"
+    (drive / "lab").mkdir(parents=True)
+    for k, name in enumerate(("before.zip", "our.zip", "our_networks.zip")):
+        parcel.pack_answers(lab, drive / "lab" / name, ["choice-side"], **NEVER)
+        os.utime(drive / "lab" / name, (k, k))
+    colab = types.ModuleType("google.colab")
+    colab.drive = SimpleNamespace(mount=lambda to: None)
+    monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
+    monkeypatch.setitem(sys.modules, "google.colab", colab)
+    one, known = steps()[0].replace('"/content"', repr(tmp_path.as_posix())).replace('FROM = "This computer"', 'FROM = "Google Drive"'), {}
+    one = one.replace('IN_DRIVE = "quests_answers.zip"', f"IN_DRIVE = {written.format(drive=drive.as_posix())!r}")
+    if "none" in written:
+        with pytest.raises(SystemExit, match="IN_DRIVE"):
+            exec(one, known)
+    else:
+        exec(one, known)
+        assert (known["ZIP"], known["OUT"].name) == (drive / "lab" / "our.zip", "our_networks.zip")
+
+
+@pytest.mark.parametrize("where", ("This computer", "Google Drive"))
+def test_the_notebook_trains_what_is_in_the_zip(lab, tmp_path, monkeypatch, where):
+    """All but the installation, with the real program for the training and a quest that trains with code of its own."""
+    own.write(lab, own.Quest("choice-bright", "Bright?", choices=("no", "yes"), images="x"), new=True, code=own.MAY_DO)
+    for k in range(200):
+        q = Question("choice-bright", "northlab-1", f"S{k}", np.random.default_rng(k).normal(0, 1, (1, 32, 32)).astype(np.float32), name=files.name_for(f"S{k}", 0))
+        q.image[0, :16] += 5 * (k % 2)
+        p = Play(q)
+        p.choose(("no", "yes")[k % 2])
+        files.write_answer(lab, q, p.answer("Anna"))
+    parcel.pack_answers(lab, tmp_path / "a.zip", ["choice-bright"], **NEVER)
+    here = tmp_path / "content"
+    drive = here / "drive" / "MyDrive"
+    drive.mkdir(parents=True)
+    shutil.copy(tmp_path / "a.zip", drive / "quests_answers.zip")
+    down = []
+    colab = types.ModuleType("google.colab")
+    colab.files = SimpleNamespace(upload_file=lambda to: shutil.copy(tmp_path / "a.zip", to), download=down.append)
+    colab.drive = SimpleNamespace(mount=lambda to: None)
+    monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
+    monkeypatch.setitem(sys.modules, "google.colab", colab)
+    one, two, three, four = steps()
+    known = {}
+    exec(one.replace('"/content"', repr(str(here))).replace('FROM = "This computer"', f"FROM = {where!r}"), known)
+    begin, rest = two.index("import os"), two.index("WANTED =")
+    exec(two[begin:rest].replace('HERE / "training" / "bin" / "python"', repr(Path(sys.executable)).replace("WindowsPath", "Path").replace("PosixPath", "Path")), known)
+    exec(three, known)
+    assert known["FAILED"]  # nobody has allowed the code
+    with pytest.raises(SystemExit, match="no new network"):
+        exec(four, known)
+    exec(three.replace("ALLOW_CODE = False", "ALLOW_CODE = True"), known)
+    assert not known["FAILED"]
+    exec(four, known)
+    out = (drive if where == "Google Drive" else here) / "quests_answers_networks.zip"
+    assert down == [str(out)]
+    parcel.unpack(out, lab, **NEVER)
+    program = known["TRAINER"]  # as in a zip of a pyRIS from before
+    program.write_text(program.read_text(encoding="utf-8").replace('"--public"', '"--other"').replace("a.public", "False"), encoding="utf-8")
+    exec(three.replace("ALLOW_CODE = False", "ALLOW_CODE = True"), known)
+    assert not known["FAILED"]
+    assert networks.newest(lab, "choice-bright")[1]["answers"] == 200
 
 
 @pytest.mark.parametrize("why", ("stopped", "recorded"))
@@ -363,7 +519,7 @@ def test_what_was_ended_in_the_middle_leaves_nothing(lab, tmp_path, monkeypatch,
 
 
 def test_the_page(lab, tmp_path, back, monkeypatch):
-    from PySide6 import QtWidgets
+    from PySide6 import QtGui, QtWidgets
 
     from labstyle import apply_style
     from pyris.gui.quests.training_page import TrainingPage
@@ -378,6 +534,14 @@ def test_the_page(lab, tmp_path, back, monkeypatch):
         page.show()
         shown(page.export_btn.isEnabled)
         assert page.networks_btn.isEnabled()
+        opened = []
+        monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url.toString()) or True)
+        monkeypatch.setattr(page, "_sure", lambda *a, **k: False)
+        page.colab_btn.click()
+        assert not opened  # not agreed
+        monkeypatch.setattr(page, "_sure", lambda *a, **k: True)
+        page.colab_btn.click()
+        assert opened == [training.COLAB] and training.COLAB.endswith(training.NOTEBOOK)
         file = tmp_path / "out"
         monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a, **k: (str(file), ""))
         page.export_btn.click()

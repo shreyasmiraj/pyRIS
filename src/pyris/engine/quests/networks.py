@@ -18,6 +18,7 @@ import json
 import math
 import re
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..savefile import write_bytes
@@ -31,7 +32,25 @@ ROOT = Path(__file__).resolve().parents[4]
 MODELS = ROOT / "models"  # all networks on this computer: spines/, cells/, behaviour/, widefield/. Nothing that somebody has put there is ever deleted
 COPIES = MODELS / "from_quests"  # of those in the shared folder: <game>/<when>.onnx. Old ones are deleted
 KEPT = 2  # copies of each game: the last but one may still be in use
-WITH_PYRIS = {"pose": (MODELS / "behaviour" / "pupil.onnx", MODELS / "behaviour" / "mouse_from_the_side.onnx")}  # used until there is a better one
+WITH_PYRIS = {"pose": (MODELS / "behaviour" / "pupil.onnx", MODELS / "behaviour" / "mouse_from_the_side.onnx"),
+              "spines": (MODELS / "spines" / "dendrites_and_spines.onnx",)}  # used until there is a better one
+
+
+@dataclass(frozen=True)
+class Public:
+    """A network that others have published, with which a training can begin. It is loaded from them, because it does not come with pyRIS."""
+    name: str  # for --begin of tools/quests/trainer.py
+    of: str
+    licence: str
+    url: str = ""  # without it, the package of its maker loads it
+    md5: str = ""  # as its page says it
+
+
+PUBLIC = {  # {kind of quest: the one that is taken if there is none}
+    "spines": Public("DeepD3_32F", "DeepD3 (35 MB, from Zenodo)", "CC-BY 4.0: name DeepD3 (doi 10.5281/zenodo.7590705) if you use it",
+                     "https://zenodo.org/api/records/7590705/files/DeepD3_32F.h5/content", "6948f8529bd36c7811e990f5bbc41ca9"),
+    "cells": Public("cyto3", "Cellpose", "CC-BY-NC: neither it nor what is trained from it is for commercial use"),
+}
 
 
 def _read(file: Path) -> dict:
@@ -108,8 +127,8 @@ def fetch(folder, game: str, to, rests=lambda: False) -> tuple[Path, dict] | Non
 
 
 def here(to, game: str) -> Path | None:
-    """The newest one that was copied to this computer."""
-    files = sorted((Path(to) / game).glob("*.onnx"), key=lambda f: f.name)
+    """The newest one that was copied to this computer. Not one that comes with pyRIS: it is no better for its name."""
+    files = sorted((f for f in (Path(to) / game).glob("*.onnx") if f not in WITH_PYRIS.get(game, ())), key=lambda f: f.name)
     return files[-1] if files else None
 
 
@@ -120,8 +139,14 @@ def at_hand(to, game: str) -> Path | None:
     return at_hand(to, "cells") if first is None and game.startswith("cells-") else first  # outlines of other things: what finds cells is a beginning
 
 
+def of_pyris(game: str) -> Path | None:
+    """The one that comes with pyRIS, for a window that needs one network and has no better one."""
+    return next((f for f in WITH_PYRIS.get(game, ()) if f.is_file()), None)
+
+
 def with_those_of_pyris(network, game: str) -> tuple[str, ...]:
-    """What proposes the marks: this network (None: there is none yet), and behind it those that come with pyRIS, for the body parts that it does not know."""
+    """What proposes the marks: this network (None: there is none yet), and behind it those that come with pyRIS, for the body parts that it does not know.
+    Spines are proposed by the first one alone."""
     return tuple(map(str, [*([network] if network else []), *(f for f in WITH_PYRIS.get(game, ()) if f.is_file())]))
 
 

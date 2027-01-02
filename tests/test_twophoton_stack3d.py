@@ -1511,3 +1511,38 @@ def test_the_files_go_as_soon_as_nobody_holds_them(tmp_path, monkeypatch):
     while folder.exists() and time.time() < end:
         time.sleep(0.05)
     assert not folder.exists() and len(tries) == 3
+
+
+def test_the_network_that_comes_with_pyris(tmp_path, monkeypatch):
+    """It finds spines that were drawn, and gives way to each other one, whatever its name."""
+    pytest.importorskip("onnxruntime")
+    from pyris.engine.config import REPO_ROOT
+    from pyris.engine.quests import networks
+    from pyris.engine.quests.newest import Newest
+    from pyris.engine.twophoton import secondlook
+    folder = tmp_path / "spines"
+    folder.mkdir()
+    ours = folder / "dendrites_and_spines.onnx"
+    ours.write_bytes((REPO_ROOT / "models" / "spines" / ours.name).read_bytes())
+    monkeypatch.setattr(networks, "MODELS", tmp_path)
+    monkeypatch.setattr(networks, "WITH_PYRIS", {"spines": (ours,)})
+    newest = Newest("spines", folder=tmp_path / "nas", here=tmp_path / "copies")
+    assert newest.file == ours and Newest("cells", folder=tmp_path / "nas", here=tmp_path / "copies").file is None
+    lab = folder / "2026-12-25_083200.onnx"  # by its name it comes first
+    lab.write_bytes(b"network")
+    assert Newest("spines", here=tmp_path / "copies").file == lab
+
+    z, y, x = np.mgrid[:5, :192, :192].astype(float)
+    line = 96 + 8 * np.sin(x / 40)
+    images = 100 * np.exp(-(((z - 2) / 0.75) ** 2 + ((y - line) * 0.135 / 0.45) ** 2) / 2)
+    for k, at in enumerate(range(20, 180, 20)):
+        down = 96 + 8 * np.sin(at / 40) + (13 if k % 2 else -13)
+        images += 70 * np.exp(-(((z - 2) / 0.75) ** 2 + ((y - down) * 0.135 / 0.33) ** 2 + ((x - at) * 0.135 / 0.33) ** 2) / 2)
+    images += np.random.default_rng(0).normal(20, 4, images.shape)
+    network = spines.Network(ours, 2)
+    assert network.um_per_px == (0.135, 0.135) and "7590705" in network.about["trained_as"] and network.depths == 3
+    look = secondlook.of(network)
+    assert look.answers == 636
+    dendrite, spine = (np.stack(p) for p in zip(*network.planes(images.astype(np.float32), 2.0)))
+    found = spines.find(dendrite, spine, images, (2.0, 0.135, 0.135), np.arange(5) * 2.0, again=secondlook.Again(network, look, images.astype(np.float32), (2.0, 0.135, 0.135)))
+    assert len(found.dendrites) == 1 and 7 <= len(found.spines) <= 9

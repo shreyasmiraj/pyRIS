@@ -241,6 +241,8 @@ has to be measured anew, and pyRIS says so.
   they apply after a restart.
 - **Imaging laser:** the viewer shows whether the shutter of the microscope is open, and sets the power, with a half-wave plate on a rotation stage or a Pockels cell. The wavelength
   is in Settings, *Recording*. pyRIS shows a button for the shutter of the laser only if it is connected to the laser.
+- **A laser that is run by hand:** there is a button for the shutter of the microscope. Live and Record open it, Stop closes it. During Live the button closes and opens it.
+  Without a scan it asks first, because the beam then stays at one place of the sample. The PMTs have to be off, and the shutter closes after 1 minute.
 - **PMTs:** gain for each. One press switches all PMTs on or off whose channels are recorded. In Settings, *Detectors*, each one is switched alone.
 - **Opto laser:** its power.
 - A button is green while its PMT, laser shutter or opto laser is on.
@@ -686,7 +688,7 @@ The data viewer shows the button **Spine3D** (experimental) above the images whe
 6. **Region:** to look for spines choose a small region: draw an ROI in the data viewer, then choose it here. A whole field at the fine pixels that the
    network needs is too much.
 7. **Dendrites and spines** are looked for by themselves as soon as the images are there, if there is a network: the one that you choose, or, while the
-   field is empty, the newest one that was trained with the answers of the page [Quests](quests.md). Untick *By itself, when a z series is shown* if
+   field is empty, the newest one that was trained with the answers of the page [Quests](quests.md). As long as there is none, it is [the one that comes with pyRIS](#the-network). Untick *By itself, when a z series is shown* if
    you do not want that; then *Find dendrites and spines* starts it. Click a spine, or its
    row in the table, to see which one it is. Other probabilities can be tried without waiting for the network again.
 8. **VR headset** shows the same in a Meta Quest 3, connected [as for the hologram](#in-a-vr-headset): everything, or only the chosen dendrites, which are larger and finer there. A or X, or the
@@ -731,7 +733,18 @@ their own size: measure it with beads. The line above the picture says which wid
 
 ### The network
 
-pyRIS runs a network of [DeepD3](https://github.com/ankilab/DeepD3) (Fernholz et al., PLoS Comput. Biol. 2024) without TensorFlow, from an `.onnx` file:
+pyRIS runs a network of [DeepD3](https://github.com/ankilab/DeepD3) (Fernholz et al., PLoS Comput. Biol. 2024) without TensorFlow, from an `.onnx` file.
+
+**One comes with pyRIS.** It needs only the extra `find-cells-spines`, and is used as long as your lab has no other.
+
+- *Spines:* `DeepD3_32F` of the [DeepD3 Model Zoo](https://doi.org/10.5281/zenodo.7590705) by Fernholz, Guggiana Nilo, Bonhoeffer and Kist, under CC BY 4.0. Cite their article if you use its results.
+- *Dendrites:* those that it sees, and those of a second network that was trained further from it, so that dim dendrites are followed too.
+- *A second look* at each mark (see below), learned from the answers of one person to 636 places.
+- *How good it is,* in 27 z series of one lab (2 µm from one depth to the next), each piece of tissue left out of what the second look learned: 89 of 100 marks were spines, and about 64 of 100 spines had a mark. `DeepD3_32F` alone:
+  88 and 35. The share of the spines is uncertain, because few answers stand for many places. Other microscopes were not tried.
+- It gets the images at 0.135 µm per pixel, and each depth with those 2 µm above and below. It takes 1.7 times as long as `DeepD3_32F` alone.
+
+**To use another one:**
 
 1. On the computer with DeepD3, in its environment: `pip install tf2onnx onnx onnxruntime`.
 2. `python tools/deepd3/export_model.py DeepD3_lab.h5 --um-per-px 0.094`, with the size of a pixel of the training (x and y if they
@@ -744,7 +757,7 @@ A network that was trained further is exported in the same way and takes the pla
 DeepD3 itself looks at one plane at a time. pyRIS then joins the planes in 3D: a spine needs a clear peak of probability, two peaks that touch are divided, and
 what has no dendrite within 2 µm or does not stick out of it is left out and counted.
 
-**A second look at each mark** is taken if one comes with the network, as with those that were trained with the answers of [Quests](quests.md#the-networks-learn).
+**A second look at each mark** is taken if one comes with the network, as with the one of pyRIS and those that were trained with the answers of [Quests](quests.md#the-networks-learn).
 The network is then asked again at each of its marks, also where it is only 0.3 sure: in the mirror images of the plane, and in the depths above and below. What it says
 there, and how near a dendrite is, together tell how likely a person would call it a spine. *Spines from probability* is then the limit for that: 0.6 at first, and kept apart
 from the limit of other networks. The text below the numbers says how many answers it was learned from.
@@ -981,6 +994,16 @@ Usually measured once on a day of recordings:
 From then on the program shows mW, saves them with every recording, and refuses more than the limit for animals (`power.max_power_mw`,
 now 75 mW). With a laser of few and strong pulses there is a limit in [nJ for each pulse](three-photon.md#energy-of-a-pulse) as well. The Imaging page says when the power
 was not measured today. The log keeps every measurement with date, time, wavelength and meter.
+
+**A wave plate that is turned in steps** (`waveplate-by-steps`). Its driver knows neither where the least light is nor how many counts a degree has, so at first there is no power in %:
+
+- The panel *Laser and detectors* turns the plate back and forwards by the counts that you type. The files say "not known" for the power, and **no limit in % or mW holds**.
+- *Measure*, with the meter connected, first finds the places with the least and the most light. It turns the plate step by step over a whole wave of the light, checks
+  what it found, and then measures as above. Turn to little light before, so that the sensor does not get too much at the first reading.
+- Without a connected meter turn the plate yourself, and press *Least light here* and *Most light here*.
+
+From then on the power is set in %, with all limits. If the controller of the plate was off, or something else has turned it, pyRIS notices that when it starts, forgets both places
+and says so. *Mark again* forgets them, too.
 
 Outside of the wavelengths that a sensor is made for it shows too little, so pyRIS refuses to measure there. Above 1,100 nm the page asks for these wavelengths, if the meter does not tell them.
 

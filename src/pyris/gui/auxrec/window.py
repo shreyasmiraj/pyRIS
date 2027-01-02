@@ -15,6 +15,7 @@ from labstyle import SIZE, icon, set_kind
 
 from ...drivers import choices
 from ...engine.auxrec.outside import there
+from ...engine.auxrec.rolling import Rolling
 from ...engine.auxrec.settings import LONGEST_S, START_IN, saves
 from ...engine.licks import mcu
 from ...engine.licks.harpboard import COPIES, LIMITS, output_problems, problems
@@ -208,7 +209,8 @@ class AuxRecWindow(ListeningWindow):
     HERE = "aux"
     PAGES, PAGE_ICONS = PAGES, PAGE_ICONS
     FIRST_PAGE = "Record"
-    DRAWN_S = 0.1
+    DRAWN_S = 0.1  # what the inputs and the lines with a state show
+    PICTURE_S = 0.05  # and the signals
     DRAWING = 0.25  # of the time at most: on a slow computer the signals are drawn less often, and the window stays quick
 
     def __init__(self, engine, host=None):
@@ -218,7 +220,8 @@ class AuxRecWindow(ListeningWindow):
         super().__init__(engine, host)
         self.resize(1400, 900)
         self._auto = True  # listen as soon as the board is connected
-        self._drawn = self._next_signals = 0.0
+        self._drawn = self._next_signals = self._cost = 0.0
+        self.rolling = Rolling(engine)
         self.record_page = page = Borders(SIDE, "columns")
         side = QtWidgets.QWidget()
         self.left = QtWidgets.QVBoxLayout(side)
@@ -363,7 +366,6 @@ class AuxRecWindow(ListeningWindow):
             else:
                 p.setLabel("bottom", "Time (s)")
             line = p.plot(pen=theme.signal_pen(k), skipFiniteCheck=True)  # a wider one takes a second with noisy signals
-            line.setDownsampling(auto=True, method="peak")
             self.lines.append((p, line))
         self._room_for_names(self.graphs)
 
@@ -450,6 +452,8 @@ class AuxRecWindow(ListeningWindow):
         self.rec_name.set(name, () if number is None else (number,))
         self.counter.setText(saved)
         self._show_clock(e.saved_s if state == "recording" else 0)
+        if busy:
+            self._draw_signals()
         if now - self._drawn > self.DRAWN_S:
             self._drawn = now
             self._draw(busy)
@@ -465,27 +469,38 @@ class AuxRecWindow(ListeningWindow):
 
     def _draw(self, busy):
         name, limit = self.cfg["trigger"]["channel"], float(self.cfg["trigger"]["threshold_v"])
-        t, v = self.engine.latest(self.seconds.value()) if busy else ((), ())
-        if not len(t):
+        volts = self.engine.newest() if busy else None
+        if volts is None:
             self.trigger_state.set("idle", f"{START_IN}: not watched")
             return
         k = [c["name"] for c in self.cfg["channels"]].index(name)
-        high = v[-1, k] > limit
+        high = volts[k] > limit
         self.trigger_state.set("active" if high else "idle", f"{START_IN}: {'high' if high else 'low'}")
+
+    def _draw_signals(self):
         began = time.perf_counter()
-        if not seen(self.record_page) or began < self._next_signals:
+        if began < self._next_signals or not self.lines or not seen(self.record_page):
+            return
+        t, v, low, top = self.rolling.picture(self.seconds.value(), max(100, round(self.lines[0][0].vb.width())))
+        if not len(t):
             return
         for c, (plot, line) in zip(self.shown, self.lines):
             line.setData(t, v[:, c])
-            self._fit(plot, float(v[:, c].min()), float(v[:, c].max()))
+            self._fit(plot, float(low[c]), float(top[c]))
         done = time.perf_counter()
-        self._next_signals = done + (done - began + self.graphs.took) * (1 / self.DRAWING - 1)
+        cost = done - began + self.graphs.took
+        self._cost = max(cost, 0.95 * self._cost + 0.05 * cost)  # the pictures come evenly, not in turns early and late
+        self._next_signals = began + max(self.PICTURE_S, self._cost / self.DRAWING)
 
     def _fit(self, plot, low: float, top: float, least: float = 0.05):
-        """least: noise of a signal that stands still is not blown up."""
+        """least: noise of a signal that stands still is not blown up. The limits stay as long as the signal is within them and fills half of them: they would
+        tremble with the noise, and the axis is drawn again each time."""
         room = max(0.05 * (top - low), least)
-        plot.setXRange(-self.seconds.value(), 0, padding=0)
-        plot.setYRange(low - room, top + room, padding=0)
+        (begin, _end), (now_low, now_top) = plot.viewRange()
+        if begin != -self.seconds.value():
+            plot.setXRange(-self.seconds.value(), 0, padding=0)
+        if not now_low <= low <= top <= now_top or top - low + 2 * room < 0.5 * (now_top - now_low):
+            plot.setYRange(low - room, top + room, padding=0)
 
     def _show_slow(self):
         e = self.engine

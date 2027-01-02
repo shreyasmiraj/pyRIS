@@ -105,11 +105,27 @@ def test_drawing_the_signals_leaves_time_for_the_rest(window):
     w.timer.stop()
     w.graphs.took, w._next_signals = 0.5, 0.0  # a slow computer
     began = time.perf_counter()
-    w._draw(True)
+    w._draw_signals()
     assert w._next_signals - began >= 1.5
     before = w.lines[0][1].yData
+    w._draw_signals()
     w._draw(True)
     assert w.lines[0][1].yData is before and w.trigger_state.text().endswith((": high", ": low"))  # the state is always shown
+
+
+@no_recording
+def test_the_limits_of_a_plot_do_not_tremble_with_the_noise(window):
+    w, (plot, _) = window, window.lines[0]
+    w.timer.stop()
+    w._fit(plot, 0.0, 5.0)
+    at_first = plot.viewRange()[1]
+    for low, top in ((0.02, 4.98), (-0.03, 5.04), (0.0, 3.5)):
+        w._fit(plot, low, top)
+        assert plot.viewRange()[1] == at_first
+    w._fit(plot, 0.0, 6.0)  # more than there is room for
+    assert plot.viewRange()[1][1] > 6
+    w._fit(plot, 0.0, 1.0)  # much less
+    assert plot.viewRange()[1][1] < 1.2
 
 
 def test_signals_go_on_in_a_window_of_their_own(window):

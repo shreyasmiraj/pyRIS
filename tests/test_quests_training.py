@@ -306,6 +306,13 @@ def test_the_window_has_quests_and_the_training(app, computer, tmp_path):
     assert page.isVisible() and not win.quests.isVisible()
     shown(pose.train_btn.isEnabled)
     assert "2 images answered: Anna 2" in pose.answered.text() and not page.games["cells"].train_btn.isEnabled()
+    begun, cells, spines = [], page.games["cells"], page.games["spines"]
+    assert "CC-BY-NC" in cells.load_action.toolTip() and spines.load_action.text() == "Download DeepD3_32F"
+    assert spines.first_btn.isEnabled() and cells.first_btn.isVisible() and not cells.first_btn.isEnabled() and not pose.first_btn.isVisible()  # Cellpose is not installed
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(work, "begin", lambda *a: begun.append(a))
+        spines.load_action.trigger()
+    assert begun == [("spines", "DeepD3_32F")]
     assert page.enough.value() == 100 and "after 98 more images" in pose.state.text()
     at = QtCore.QPointF(5, 5)
     app.sendEvent(page.enough, QtGui.QWheelEvent(at, page.enough.mapToGlobal(at), QtCore.QPoint(), QtCore.QPoint(0, 120), QtCore.Qt.MouseButton.NoButton,
