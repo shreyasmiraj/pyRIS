@@ -382,7 +382,8 @@ class Training:
                 if self.by_itself and self._program is None and self._tasks.empty() and not self._again:
                     self._begin_by_itself()
             except Exception as error:  # said, and the page goes on
-                self.busy = self.busy if self._program is not None else ""
+                if self._program is None:
+                    self.busy = self.game = ""
                 self._line(f"{type(error).__name__}: {error}")
                 self.say(f"Training: {error}", "WARN")
 
@@ -443,8 +444,8 @@ class Training:
         self._line("")
         if what in ZIPS:
             self.zip = "", ""
+        self.busy, self.game, self.ending, self._recorded = what, game, False, False  # first: the program may be quick
         self._program = Program(command, self._line, env or _surroundings(self.python))
-        self.busy, self.game, self.ending, self._recorded = what, game, False, False
         self._before = networks.state(self.folder, game) if what == "train" else {}
 
     def _stop(self) -> None:
