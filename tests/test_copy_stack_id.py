@@ -62,9 +62,9 @@ def test_widefield_recording_in_several_files(window, clipboard, monkeypatch):  
             break
     w.pump()
     files = w.engine.last_result["files"]
-    assert len(files) > 1 and w.rec_name.ids() == [stack_id_of(f) for f in files]
+    assert len(files) > 1 and w.rec_name.ids() == [stack_id_of(files[-1])]  # only that of the present file
     w.rec_name.copy.click()
-    assert clipboard.text() == ", ".join(str(stack_id_of(f)) for f in files)
+    assert clipboard.text() == str(stack_id_of(files[-1]))
 
     w.show_page("Recordings")
     w.pump()
@@ -110,7 +110,7 @@ def test_twophoton_recording(twophoton_window, clipboard):  # noqa: F811
     running = w._show_recording
     w._show_recording = lambda: (running(), seen.append((w.rec_name.text(), w.rec_name.ids(), w.counter.text())))
     record(w)
-    assert seen and all(name == "S1-T1" and ids == [1] and text.endswith("frames saved") for name, ids, text in seen)
+    assert seen and all(name == "S1-T1" and ids == [1] and " of 00:0" in text for name, ids, text in seen)
     w.rec_name.copy.click()
     assert clipboard.text() == "1" and w.rec_name.text() == "S1-T1"
     w._lost_box.close()

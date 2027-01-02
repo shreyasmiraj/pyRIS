@@ -33,7 +33,7 @@ def _scanner(cfg: dict) -> list:
                   F(("scan", "turn_recorded_percent"), "Record during this share of the turn", "float", lo=0, hi=MOST_TURN_PERCENT, decimals=0, suffix=" %",
                     tip="A frame is faster then. At its left and right edge the image gets more light: twice as much with 50 %"),
                   F(("scan", "mirror_lag_us"), "The mirrors follow their voltage after", "float", lo=0, hi=10000, suffix=" µs",
-                    tip="Brings the two scan directions in line, together with Phase offset (Line) on the Imaging page")]
+                    tip="Brings the two scan directions in line, together with Phase offset (Line) in the settings of the two-photon system, Scan")]
     elif mems:
         first += [F(("mems", "frequency_hz"), "MEMS mirror: frequency of the fast axis (Hz)", "number",
                     tip="Two lines per period. The board plays the next one that its clock can do."),
@@ -59,7 +59,7 @@ def _scanner(cfg: dict) -> list:
                    F(("mems", "fast_limit_v"), "Fast axis: highest voltage (refused above)", "number"),
                    F(("mems", "slow_limit_v"), "Slow axis: highest voltage (refused above)", "number"),
                    F(("mems", "phase_us"), "The fast axis follows its voltage after", "float", lo=0, hi=10000, suffix=" µs",
-                     tip="Up to half a period near the resonance. Then Phase offset (Line) on the Imaging page"),
+                     tip="Up to half a period near the resonance. Then Phase offset (Line) in the settings of the two-photon system, Scan"),
                    F(("mems", "fill"), "Used share of each line", "float", lo=0.3, hi=1, decimals=2, tip="The mirror turns at its ends, where nothing is recorded"),
                    F(("mems", "ramp_ms"), "Slow start and stop", "float", lo=50, hi=10000, suffix=" ms", tip="The shutter is closed meanwhile"),
                    F(("mems", "enable_line"), "Amplifier: digital line that switches it on"),
@@ -310,8 +310,8 @@ def sections(cfg: dict) -> list[tuple]:
     stage = [F(("stage", "shared_line"), "Move the stage with pyRIS", "not",
                tip="Arrows, Go to, Move there, Calibrate, z series and recordings at several locations. Without the tick only the physical controller "
                    "moves the stage, and pyRIS does not open a real one at all.",
-               warning="The physical controller sends on the same RS232 line. Two that send at once garble each other's commands, and a garbled command "
-                       "can move the stage anywhere. Tick this only if one of them is unplugged or a switch lets only one send."),
+               warning="The physical controller can move the stage too. What the stage does if both send at once is not known, and a wrong move can drive "
+                       "the objective into the animal. Tick this only if just one of them can send, for example because the other one is unplugged."),
              F(("stage", "com_port"), "Serial port"), F(("stage", "baud"), "Baud rate", "int"),
              *_z_controller(cfg),
              F(("stage", "tolerance"), "Has arrived within", "float", lo=0.01, hi=100, suffix=" µm"),
@@ -321,7 +321,7 @@ def sections(cfg: dict) -> list[tuple]:
              F(("stage", "max_goto_xy_um"), "Go-to in x and y, at most", "float", lo=0, hi=100000, suffix=" µm",
                tip="A saved place farther away than this is refused: perhaps the controller counts from another zero since it was off"),
              F(("stage", "unexpected_um"), "Stop if it moves without an order by", "float", lo=1, hi=1000, suffix=" µm",
-               tip="Moved by the control box or by a garbled command. More than its readings vary and than it overshoots"),
+               tip="Moved by the control box, or by a fault. More than its readings vary and than it overshoots"),
              F(("stage", "unmoved_s"), "Stop if its position does not change for", "float", lo=0.5, hi=10, suffix=" s",
                tip="Although it was sent somewhere: then it is blocked, or its position is not read. Longer only for a stage that starts slowly"),
              F(("stage", "unmoved_um"), "and it was sent farther than", "float", lo=1, hi=50, suffix=" µm",
@@ -396,8 +396,9 @@ def sections(cfg: dict) -> list[tuple]:
             *([*where_the_laser_is(cfg),
                F(("imaging_laser", "dispersion"), "Set its dispersion compensation in pyRIS", "bool", tip="For a DeepSee, a Chameleon Vision, a Discovery or a CRONUS-3P. "
                  "Without the tick it stays as set in the maker's program")] if named(cfg, "imaging_laser").talks else
-              [F(("imaging_laser", "fixed_nm"), "Wavelength (nm)", "number", tip="As the laser has it: pyRIS does not ask it. The laser power at the sample "
-                                                                                        "and the PSF are kept for each wavelength"),
+              [F(("imaging_laser", "fixed_nm"), "Wavelength at the start (nm)" if named(cfg, "imaging_laser").typed else "Wavelength (nm)", "number",
+                 tip="As the laser has it: pyRIS does not ask it. The laser power at the sample and the PSF are kept for each wavelength"
+                     + (". Empty: it is typed in the settings of the two-photon system, Recording" if named(cfg, "imaging_laser").typed else "")),
                F(("imaging_laser", "shutter_line"), "Shutter in its beam: line", tip="High = open. Empty: pyRIS moves no shutter of this laser")]),
             F(("power", "max_percent"), "Highest power (refused above)", "float", lo=0, hi=100, suffix=" %"),
             F(("power", "max_power_mw"), "Highest power at the sample (refused above)", "float", lo=0, hi=1000, suffix=" mW"),
@@ -464,10 +465,10 @@ def sections(cfg: dict) -> list[tuple]:
           if made or cfg["focus_finder"]["offered"] else []),
         ("Averaging", ("averaging",), LIVE, [
             *([F(("averaging", "lines"), "Line averaging", "bool",
-                 tip="Shows a field on the Imaging page: how many times each line is scanned, for the mean of them, in live view and recordings")]
+                 tip="Shows a field here: how many times each line is scanned, for the mean of them, in live view and recordings")]
               if cfg["scan"]["mirrors"] == RESONANT else []),  # these have the dwell time of a pixel
             F(("averaging", "frames"), "Frame averaging", "bool",
-              tip="Shows a field on the Imaging page: how many frames become one, their mean, in live view and recordings")]),
+              tip="Shows a field here: how many frames become one, their mean, in live view and recordings")]),
         ("Z series", ("zseries",), LIVE, [
             F(("zseries", "settle_frames"), "Frames left out after each move", "int", lo=1, hi=1000,
               tip="As the scanner makes them, before frames are averaged")]),
@@ -488,7 +489,7 @@ def sections(cfg: dict) -> list[tuple]:
               tip="A resonant scanner is slower near the ends of the lines, so the pixels are narrower there")]),
         ("Storage", ("storage",), LIVE, [
             *(file_limit(longer="A longer recording goes on in a new file with its own stack ID. Between two files of a time series the scan stops: about 2 s without images.")
-              if cfg["scanner"]["restart_for_each_file"] else file_limit()), record_nwb(".bin and .ini"),
+              if cfg["scanner"]["restart_for_each_file"] else file_limit()), *record_nwb(cfg, ".bin and .ini"),
             F(("storage", "max_lost_percent"), "Stop at the next file if more frames than this were lost", "float", lo=0,
               hi=100, suffix=" %"),
             F(("storage", "save_details"), "Save all details of each recording in a file beside the movies (_acq.json)", "bool",
