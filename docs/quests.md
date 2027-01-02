@@ -244,7 +244,7 @@ found in recordings that were kept out of the training.
 - **Train by itself after enough new answers:** as long as the window is open, a training begins after 100 new images of a game, later after a quarter more. You can play meanwhile.
 - **New images before a training:** another number in place of these 100. It stands in the shared folder and counts for each game, on all computers of the lab. *Train now* does not wait for them.
 - **Stop** ends a training, and switches *Train by itself* off. Closing the window ends it too, after a question. The networks so far stay as they are.
-- **Choose the first network:** spines and cells need one to begin with (see below).
+- **First network:** spines and cells need one to begin with. Download a public one, or choose a file ([see below](#the-networks-learn)).
 
 While this computer records, nothing is trained on it. A training that was ended for that begins anew afterwards.
 
@@ -338,7 +338,7 @@ python tools/quests/trainer.py <shared folder> --begin spines DeepD3_32F
 python tools/quests/trainer.py <shared folder> --begin cells cyto3
 ```
 
-These two are public, and are downloaded from their makers. On the page *Training* the button **Download** does the same as long as there is no network, and **Choose the first network** takes a file of yours.
+These two are public, and are downloaded from their makers. On the page *Training* the button **First network** does the same as long as there is none, or takes a file of yours.
 
 | | From | Licence |
 |---|---|---|
