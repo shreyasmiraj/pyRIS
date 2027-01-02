@@ -7,12 +7,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from labstyle import SIZE
 
 from ...engine.quests import parcel, training
 from ...engine.quests.files import GAMES, like
+from ...engine.quests.networks import PUBLIC
 from .. import tables, theme
 from .page import about_of, title_of
 
@@ -77,10 +78,13 @@ class GamePanel(theme.Panel):
         row.setSpacing(SIZE["gap"])
         self.train_btn = QtWidgets.QPushButton("Train now")
         self.train_btn.clicked.connect(lambda: work.train(self.game))
-        self.first_btn = QtWidgets.QPushButton("Choose the first network")
-        self.first_btn.setToolTip("Spines: a network of DeepD3 (.h5). It is put into the shared folder, and all further ones learn from there" if game == "spines" else
-                                  "A network of Cellpose 3 (.onnx, with its .pth beside it). It is put into the shared folder, and all further ones learn from there")
-        self.first_btn.clicked.connect(self._first)
+        self.first_btn = QtWidgets.QPushButton("First network")
+        self.first_btn.setToolTip("The training has to begin with a network. It is put into the shared folder, and all further ones learn from there")
+        menu = QtWidgets.QMenu(self.first_btn)
+        menu.setToolTipsVisible(True)
+        self.load_action = menu.addAction("", lambda: work.begin(self.game, PUBLIC[like(self.game)].name))  # a public one: look()
+        menu.addAction("Choose a file…", self._first).setToolTip("A network of DeepD3 (.h5)" if game == "spines" else "A network of Cellpose 3 (.onnx, with its .pth beside it)")
+        self.first_btn.setMenu(menu)
         for b in (self.train_btn, self.first_btn):
             row.addWidget(b)
         row.addStretch(1)
@@ -106,6 +110,9 @@ class GamePanel(theme.Panel):
         why = work.why_not(self.game)
         self.train_btn.setEnabled(not why)
         self.train_btn.setToolTip(why or "With all answers so far. The new network is used only if it is clearly better than the one before")
+        if public := PUBLIC.get(like(self.game)):
+            self.load_action.setText(f"Download {public.name}")
+            self.load_action.setToolTip(f"The public network of {public.of}. {public.licence}")
         self.first_btn.setVisible(work.looked and work.needs_first(self.game))
         self.first_btn.setEnabled(not work.busy and not work.resting and work.missing is not None and not work.missing.get(like(self.game)))
         self.results.show_networks(known.networks)
@@ -272,13 +279,16 @@ class TrainingPage(QtWidgets.QWidget):
         self.networks_btn.clicked.connect(lambda: self._export(parcel.NETWORKS))
         self.import_btn = QtWidgets.QPushButton("Import zip")
         self.import_btn.clicked.connect(self._import)
+        self.colab_btn = QtWidgets.QPushButton("Open Colab")
+        self.colab_btn.clicked.connect(self._colab)
+        self.colab_btn.setToolTip("Google Colab lends a computer with a graphics card. Its page asks for the zip of Export answers, trains, and gives back the zip for Import zip")
         self._zip_tips = {self.export_btn: "All answered images with their answers, and the networks in use. Names of people, setups, recordings and folders are left out",
                           self.networks_btn: "The newest network of each quest",
                           self.import_btn: "Networks that were trained on another computer. They are checked first. Or, on that computer, the answers of a lab"}
         row = QtWidgets.QHBoxLayout()
         row.setSpacing(SIZE["gap"])
         row.addWidget(self.zip, 1)
-        for w in self._zip_tips:
+        for w in (self.export_btn, self.colab_btn, self.networks_btn, self.import_btn):
             row.addWidget(w)
         g.body.addLayout(row)
         return g
@@ -318,6 +328,13 @@ class TrainingPage(QtWidgets.QWidget):
                 return
         if file:
             self.work.export(what, file)
+
+    def _colab(self) -> None:
+        """Nothing is sent from here: the user chooses the zip on that page."""
+        if self._sure("Open Colab", "Train on a computer of Google?", "The page opens in your browser and asks for the zip that Export answers has written. The images in it "
+                      "then lie with Google. Ask your lab first if that is allowed.", "Open"):
+            if not QtGui.QDesktopServices.openUrl(QtCore.QUrl(training.COLAB)):
+                self.work.zip = "warning", f"No browser could be opened. The address is {training.COLAB}"
 
     def _import(self) -> None:
         file, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Import zip", "", "Zip (*.zip)")
@@ -413,7 +430,7 @@ class TrainingPage(QtWidgets.QWidget):
     def _look_zip(self) -> None:
         work = self.work
         self.zip.set(*(("busy", training.ZIPS[work.busy]) if work.busy in training.ZIPS else work.zip if work.zip[1] else
-                       ("", "For a lab without a graphics card: the answers go to another computer as a zip, and the networks come back as one.")))
+                       ("", "For a lab without a graphics card: the answers go to another computer or to Google Colab as a zip, and the networks come back as one.")))
         why = work.why_no_zip()
         none = {self.export_btn: "" if any(k.answered for k in work.known.values()) else "No image is answered yet: play Quests first",
                 self.networks_btn: "" if any(k.networks for k in work.known.values()) else "There is no network yet"}

@@ -20,7 +20,7 @@ hardware:  # names of files in devices/, or auto, simulated
   digitizer: ni5772-7975r
   detector: pmt-h7422
   imaging_laser: auto  # Mai Tai or InSight, whichever answers
-  power: waveplate  # or pockels-cell
+  power: waveplate-by-steps  # as in the LabVIEW program; the Laser power page finds the places with the least and the most light
   stage: mcm5000
   power_meter: thorlabs-power-meter  # connected only on the Laser power page
   laser: obis-637
@@ -33,8 +33,9 @@ scan:
 
 display:
   channel_colors: {ch525: grey, ch610: grey}  # live images start in grey, as this lab wants it. Without this line: the colour of the wavelength, green and red
+  plain_contrast: true  # below the live images only the two limits, and Auto to the brightest pixel, as this lab wants it. Without this line: with gamma, as in the other windows
 
-# Off: the Imaging page has no fields for them, and nothing is averaged. Settings, Averaging, switches each on.
+# Off: there are no fields for them, and nothing is averaged. Settings, Averaging, switches each on.
 averaging: {lines: false, frames: false}
 
 scanner:
@@ -77,8 +78,6 @@ imaging_laser:
 
 power:
   com_port: ""  # COM4: left out
-  zero_deg: null
-  counts_per_deg: null
   max_power_mw: 75.0  # at the sample; holds once the power was measured on the Laser power page
 
 power_meter:  # Thorlabs PM100D

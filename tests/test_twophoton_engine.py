@@ -37,6 +37,8 @@ def make(tmp_path, rig="rig2-2p", **simulation):
     cfg["acquisition"].update(roi=[200, 100, 128, 80], duration_s=0.5)
     cfg["scan"]["regions"] = True  # the setups themselves image the full field only: test_twophoton_full_field.py
     cfg["hardware"]["opto_from"] = "imaging"  # the setup itself has it on the auxiliary board: test_twophoton_opto.py
+    if cfg["hardware"]["power"] == "waveplate-by-steps":
+        cfg["hardware"]["power"] = "waveplate"  # the setup itself knows no % at first: test_waveplate_steps.py
     cfg["scan"]["resonance_hz"] = 8000  # 200 Hz with 80 lines
     cfg["stage"]["shared_line"] = False  # moved by pyRIS; it is locked at first: test_twophoton_stage_lock.py
     cfg["simulation"]["stage_taken"] = simulation.get("stage_taken", True)  # and only after Take control: test_twophoton_new_zero.py
@@ -534,11 +536,15 @@ def test_window(tmp_path, rig):
         e.session = {"subject_id": "M1", "state": "awake"}
         w.laser.shutter.click()
         w.laser.power._box.setValue(12)
-        w.laser.pmts[0][0].click()
-        until(lambda: e.links["power"].state.get("percent") == 12 and e.links["detector"].state["on"] == [True, True])  # one press for both: both are recorded
+        w.laser.all_pmts.click()
+        until(lambda: e.links["power"].state.get("percent") == 12 and e.links["detector"].state["on"] == [True, True])  # both are recorded
+        until(lambda: w.laser.pmts[1][0].lit and w.laser.all_pmts.text() == "PMT 1 and 2 on")
+        w.laser.pmts[1][0].click()  # in the settings, each one alone
+        until(lambda: e.links["detector"].state["on"] == [True, False] and w.laser.all_pmts.text() == "PMT 1 on, PMT 2 off")
+        w.laser.all_pmts.click()  # one is on: off
+        until(lambda: not any(e.links["detector"].state["on"]) and w.laser.all_pmts.text() == "PMT 1 and 2 off")
         w.save_boxes["ch610"].click()
-        until(lambda: w.laser.pmts[1][0].lit)
-        w.laser.pmts[1][0].click()  # it is not recorded, so it is switched alone
+        w.laser.all_pmts.click()  # only what is saved
         until(lambda: e.links["detector"].state["on"] == [True, False])
         w.save_boxes["ch610"].click()
         w.live_btn.click()
@@ -582,7 +588,7 @@ def test_window(tmp_path, rig):
         assert [r.name for r in e.regions] == ["R1"]
         until(lambda: len(e.traces.t) > 20)
         # start and stop from where the stage is, and the way back to the middle
-        w.acq.types["z"].click()
+        w.acq.set_type("z")
         w.acq.set_btns["start"].click()
         e.go({"z_fine": 190.0})
         until(lambda: abs(e.position()["z_fine"] - 190) < 0.01)
@@ -621,7 +627,7 @@ def test_window(tmp_path, rig):
         w.show_page("Optics")
         nm = e.wavelength_nm
         until(lambda: w.optics.wavelength() == nm)
-        assert w.optics.nm.value() == nm and not w.optics.nm.isEnabled()
+        assert (w.optics.nm.value() == nm if nm else w.optics.nm.text() == "Not known") and not w.optics.nm.isEnabled()
         for view in range(4):
             w.optics.show_view(view)
             app.processEvents()
@@ -637,15 +643,18 @@ def test_window(tmp_path, rig):
         (on, _), (off, _) = w.laser.pmts
         until(lambda: on.lit)
         assert fill(on) == COLOR["ok"] and fill(off) == COLOR["control"] and off.text() == "PMT 2 (ch610) off"
-        assert w.laser.shutter.lit and fill(w.laser.shutter) == COLOR["ok"] and not w.laser.opto.lit
+        own = not w.laser.typed  # a laser that is run by hand has no button for its shutter
+        assert w.laser.shutter.isVisibleTo(w.laser) == own and not w.laser.opto.lit
+        assert not own or w.laser.shutter.lit and fill(w.laser.shutter) == COLOR["ok"]
         w.laser.opto.click()
         until(lambda: w.laser.opto.lit)
         assert fill(w.laser.opto) == COLOR["ok"]
         w.laser.opto.click()
         until(lambda: not w.laser.opto.lit)
-        w.laser.shutter.click()
-        until(lambda: not w.laser.shutter.lit)
-        assert fill(w.laser.shutter) == COLOR["control"]
+        if own:
+            w.laser.shutter.click()
+            until(lambda: not w.laser.shutter.lit)
+            assert fill(w.laser.shutter) == COLOR["control"]
 
         class Unplugged:  # the engine as the panel sees it without the PMTs; the real one keeps its device
             links = {**e.links, "detector": SimpleNamespace(connected=False, state={})}

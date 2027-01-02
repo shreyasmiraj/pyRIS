@@ -71,7 +71,7 @@ class OpticsPage(OpticsTab):
     # ---- wavelength
     def _add_laser_rows(self, form):
         self.follow = QtWidgets.QCheckBox("As it is set now")
-        self.follow.setToolTip("Untick to try another wavelength here. The laser itself is set on the Imaging page only.")
+        self.follow.setToolTip("Untick to try another wavelength here. The laser itself is set beside Viewer in Settings, Recording.")
         self.follow.toggled.connect(self._nm_edited)
         self.nm = QtWidgets.QSpinBox()
         self.nm.setToolTip("Wavelength of the imaging laser for the calculation. The laser itself is not changed")
@@ -98,8 +98,10 @@ class OpticsPage(OpticsTab):
         planned = self.scope.get("imaging_nm")
         self.follow.setChecked(planned is None)
         self.nm.setEnabled(planned is not None)
-        if self.wavelength():
-            self.nm.setValue(round(self.wavelength()))
+        nm, least = round(self.wavelength()), LASER_NM[photons(self.cfg)][0]
+        theme.word_at_lowest(self.nm, "" if nm else "Not known")  # shown for the smallest value, which is then one below the range
+        self.nm.setMinimum(least if nm else least - 1)
+        self.nm.setValue(nm)
         self._busy = busy
 
     # ---- light path
@@ -210,9 +212,9 @@ class OpticsPage(OpticsTab):
 
     def _describe(self, state):
         if state["nm"]:
-            words = f"laser at {state['nm']:.0f} nm, shutter {state['laser_shutter_words']}, {state['percent']:g} %"
+            words = f"laser at {state['nm']:.0f} nm, shutter {state['laser_shutter_words']}, " + ("power not known" if state["percent"] is None else f"{state['percent']:g} %")
         else:
-            words = "imaging laser not connected"
+            words = "wavelength of the imaging laser not known"
         on = [c["name"] for c, x in zip(self.channels(), state["pmts"]) if x]
         words += "; " + (", ".join(on) + " on" if on else "detectors switched by hand" if None in state["pmts"] else "PMTs off")
         if state["opto"]:

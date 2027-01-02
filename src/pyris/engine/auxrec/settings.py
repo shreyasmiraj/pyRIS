@@ -127,7 +127,8 @@ AUXREC: dict = {
         "post_s": 1.0,  # recorded after it has fallen
     },
     "session_info": {},
-    "display": {"page_names": False, "page_order": [], "seconds": 10.0, "windows": [], "borders": []},
+    "display": {"page_names": False, "page_order": [], "seconds": 10.0, "windows": [], "borders": [],
+                "sound_without_card": True},  # page Sensory stimuli: see gui/sensory_page.py, no_sound
     "simulation": {"first_s": 3.0, "high_s": 6.0, "period_s": 14.0, "speed": 1.0},
 }
 

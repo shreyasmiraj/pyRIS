@@ -390,7 +390,7 @@ def _signals(rig: str, start, has_data, pause: float = 0.01, what: str = "signal
     """Opening a window with traces, and drawing them while the simulated devices send. has_data(engine, window): there is something to draw. pause: in s, so
     long that something new has come each time."""
     took, app, engines, window = _window(rig)
-    engine, window.DRAWN_S = engines[0], 0
+    engine, window.DRAWN_S, window.PICTURE_S = engines[0], 0, 0
     window.DRAWING = 1.0  # each time, however long it takes
     window.timer.stop()
     end = time.monotonic() + 60
@@ -488,12 +488,8 @@ def measure_noisy_recorder():
     """With noise, as every real input has it: a line that is not smooth can take many times as long to draw."""
     import numpy as np
     def start(window):
-        latest, noise = window.engine.latest, np.random.default_rng(0).normal(0, 0.05, (200000, 1))
-
-        def noisy(seconds):
-            t, v = latest(seconds)
-            return t, v + noise[:len(v)]
-        window.engine.latest = noisy
+        show, noise = window.engine._show, np.random.default_rng(0).normal(0, 0.05, (200000, 1))
+        window.engine._show = lambda block: show(block + noise[:len(block)])
         _listens(window)
     _signals(_made("noisy-recorder", "auxrec"), start, _records, what="noisy signals")
 
@@ -1435,12 +1431,21 @@ def joined(parts: list[dict]) -> dict:
     return parts[0] | {k: {name: v for p in parts for name, v in p[k].items()} for k in ("values", "failed")}
 
 
+SLOW = {"tracking_while_recording": 750, "live_while_recording": 640, "auxiliary": 110, "neuropixels": 110, "lines": 100}  # seconds of all rounds on GitHub's computer
+OTHERS_S = 33  # of each other one
+
+
 def part(text: str) -> list[str]:
-    """2/3: the second of three parts of all measurements. Neighbours take about as long as each other, so they go to different parts."""
+    """2/3: the second of three parts of all measurements. The slowest first, each to the part that has least to do."""
     k, n = map(int, text.split("/"))
     if not 1 <= k <= n:
         raise argparse.ArgumentTypeError(f"there is no part {text}")
-    return list(MEASURE)[k - 1::n]
+    parts, load = [[] for _ in range(n)], [0] * n
+    for name in sorted(MEASURE, key=lambda m: -SLOW.get(m, OTHERS_S)):
+        i = load.index(min(load))
+        parts[i].append(name)
+        load[i] += SLOW.get(name, OTHERS_S)
+    return [m for m in MEASURE if m in parts[k - 1]]
 
 
 def _git(*args) -> str:

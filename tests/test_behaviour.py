@@ -211,7 +211,7 @@ def test_a_network_that_was_put_beside_them_is_offered_by_its_name(only_the_netw
 
 def test_every_network_that_comes_with_pyris_is_offered_and_can_be_used():
     kept = {line[1:] for line in (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines() if line.startswith("!/models/") and line.endswith(".onnx")}
-    others = {"/models/widefield/cortex_grid.onnx"}  # tests/test_quests_place.py
+    others = {"/models/widefield/cortex_grid.onnx", "/models/spines/dendrites_and_spines.onnx"}  # tests/test_quests_place.py, tests/test_twophoton_stack3d.py
     assert {f"/{file}" for file in NETWORKS} | others == kept and all((REPO_ROOT / file).is_file() for file in NETWORKS)
     for file in NETWORKS:
         net = PoseModel(file, 1)

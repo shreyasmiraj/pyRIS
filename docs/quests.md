@@ -244,7 +244,7 @@ found in recordings that were kept out of the training.
 - **Train by itself after enough new answers:** as long as the window is open, a training begins after 100 new images of a game, later after a quarter more. You can play meanwhile.
 - **New images before a training:** another number in place of these 100. It stands in the shared folder and counts for each game, on all computers of the lab. *Train now* does not wait for them.
 - **Stop** ends a training, and switches *Train by itself* off. Closing the window ends it too, after a question. The networks so far stay as they are.
-- **Choose the first network:** spines and cells need one to begin with (see below).
+- **First network:** spines and cells need one to begin with. Download a public one, or choose a file ([see below](#the-networks-learn)).
 
 While this computer records, nothing is trained on it. A training that was ended for that begins anew afterwards.
 
@@ -254,33 +254,55 @@ environment that was made by hand with the name `quests` is found by itself; any
 
 ## Train on another computer
 
-For a lab without a graphics card. The answers go to another computer as one zip, for example to a rented one, and the networks come back as another. No particular cloud service is needed,
-only Linux or Windows with an NVIDIA graphics card, about 20 GB on the disk, and the internet. A computer that reaches the shared folder needs no zip: start [the program](#the-networks-learn) there.
+For a lab without a graphics card. The answers go to another computer as one zip, and the networks come back as another. It works for every quest: those that come with pyRIS and
+[your own](#quests-of-your-own). The zip has all that a training needs, also the programs.
 
-1. **At the lab:** *Training*, **Export answers**. The zip has all answered images with their answers, and the networks in use, from which the training goes on.
+### In Google Colab
+
+[Google Colab](https://colab.research.google.com) lends a computer with a graphics card for some hours, in your browser. You need a Google account.
+
+1. **In pyRIS:** *Training*, **Export answers**. The zip has all answered images with their answers, and the networks in use, from which the training goes on.
+2. **Open Colab** on the same page opens the notebook. Press *Runtime*, *Run all*, and choose the zip when it asks for it.
+3. It installs the programs (some minutes, about 4 GB), trains each quest once, and downloads `quests_answers_networks.zip`. Keep the page open until then.
+4. **In pyRIS:** **Import zip**. pyRIS shows how good the networks are, and asks. Then all setups use them.
+
+- **The images then lie with Google.** Ask your lab first if that is allowed. What the zip leaves out: see below. At the end, *Runtime*, *Disconnect and delete runtime* takes them away there.
+- **Large zip, or many quests:** put the zip into your Google Drive and choose *Google Drive* in step 1 of the notebook. Write into *IN_DRIVE* where it is: the zip, under any name, or its folder. Then each network is kept there as soon as it is trained, also if Google ends the
+  session. A training that was cut off begins anew.
+- **Not all quests:** write the names of the folders of those you want into *ONLY* in step 3, for example `pose choice-posture`.
+- **Spines, cells or other outlines without a network yet:** the notebook downloads a [public one](#the-networks-learn) to begin with, and says which. The one for cells, and what is trained from it, is not
+  for commercial use. To begin with none of them, take the tick away from *PUBLIC_NETWORKS* in step 3. For another first network, choose it in pyRIS, on the page *Training*, before you export.
+- **Your own `train()`:** tick *ALLOW_CODE*. Packages that it needs besides go into *MORE* in step 2, by their names in conda-forge.
+- If the button opens nothing, open `tools/quests/train_on_colab.ipynb` of pyRIS in Colab: *File*, *Upload notebook*.
+
+### On any other computer
+
+It needs Linux or Windows with an NVIDIA graphics card, about 20 GB on the disk, and the internet. A computer that reaches the shared folder needs no zip: start [the program](#the-networks-learn) there.
+
+1. **At the lab:** *Training*, **Export answers**.
 2. **Upload** the zip to the other computer.
 3. **Train there.** In its terminal, with [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html) installed:
 
    ```
-   git clone https://github.com/KellerLabFMI/pyRIS
-   micromamba create -n quests -c conda-forge --override-channels python=3.11 "deeplabcut>=3.0" cellpose=3.1 "pytorch=2.5.*=cuda126*" onnx onnxruntime h5py timm
-   micromamba run -n quests python pyRIS/tools/quests/trainer.py quests_answers.zip
+   unzip quests_answers.zip "programs/*"
+   micromamba create -n quests -c conda-forge --override-channels python=3.11 deeplabcut=3.0.3 cellpose=3.1.1.3 "pytorch=2.5.1=cuda126*" onnx=1.18 onnxruntime h5py timm opencv=4.12.0 jasper=4.2.8
+   micromamba run -n quests python programs/pyRIS/tools/quests/trainer.py quests_answers.zip
    ```
 
-   It trains each quest once, and writes the networks that became clearly better into `quests_answers_networks.zip`. `--games spines` trains only this one. No screen, no setup and no installed pyRIS is needed.
+   It trains each quest once, and writes the networks that became clearly better into `quests_answers_networks.zip`. `--games spines` trains only this one, and `--public` downloads a first network for spines and cells if the zip has none. No screen, no setup and no installed pyRIS is needed.
 4. **Download** that zip.
-5. **At the lab:** **Import zip**. pyRIS shows how good the networks are, and asks. Then all setups use them.
+5. **At the lab:** **Import zip**.
 
 With a pyRIS and a screen on the other computer, the page *Training* does it too: *Import zip*, *Train now*, *Export networks*. Use the same version of pyRIS at both places.
 
 - **What leaves the lab:** images, answers, and the names and questions of [your own quests](#quests-of-your-own). Names of people, setups, recordings, folders and computers are replaced by numbers or left out. The views
   from the side and the traces are left out as well, because no network learns from them. What is seen in an image itself stays. If a quest has its own `train()`, `quest.py` goes along as it is.
-- **What comes back is checked:** the zip may only have files with the names that pyRIS gives. Nothing in it is run as code. Each network is tried with an empty image, and pyRIS says if it was not compared
+- **What comes back is checked:** the zip may only have files with the names that pyRIS gives. Nothing in it is run as code, and pyRIS never runs the programs in a zip. Each network is tried with an empty image, and pyRIS says if it was not compared
   with the network that is in use now, or is not clearly better. The networks before stay in the shared folder.
 - **Code of your lab** is trained there only with `--allow-code`. A network of such code is known to nobody but that code, so pyRIS cannot try it.
 - The recordings that are kept apart are the same at both places. So a network is never tested with what it has learned from.
 - While this computer records, no zip is written or opened. It begins anew afterwards.
-- Spines, cells and outlines need [a first network](#the-networks-learn) at the lab before the answers are exported: the training goes on from it.
+- Spines, cells and outlines need [a first network](#the-networks-learn): the one in use at the lab goes along, or it is named there.
 - 1 GB stays free on the disk: before that, writing the zip is ended with an error.
 
 ## The networks learn
@@ -312,11 +334,20 @@ It looks into the folder every minute. It trains a network as soon as 100 images
 **The first network.** Body parts need none. Spines and cells are trained further from a network that is there already, which is put into the folder once:
 
 ```
-python tools/quests/trainer.py <shared folder> --begin spines DeepD3_32F.h5
-python tools/quests/trainer.py <shared folder> --begin cells cells.onnx
+python tools/quests/trainer.py <shared folder> --begin spines DeepD3_32F
+python tools/quests/trainer.py <shared folder> --begin cells cyto3
 ```
 
-For spines that is a network of [DeepD3](https://github.com/ankilab/DeepD3). For cells it is one of [Cellpose](https://github.com/MouseLand/cellpose) 3, made with
+These two are public, and are downloaded from their makers. On the page *Training* the button **First network** does the same as long as there is none, or takes a file of yours.
+
+| | From | Licence |
+|---|---|---|
+| `DeepD3_32F`, spines | [Zenodo](https://zenodo.org/records/7590705), 35 MB | CC-BY 4.0: name DeepD3 if you use it |
+| `cyto3`, cells and other outlines | the site of Cellpose | CC-BY-NC: neither it nor what is trained from it is for commercial use |
+
+The network for spines that comes with pyRIS is for the proposals and the 3D view; a training cannot begin from it.
+
+A file of yours can be named in their place. For spines that is a network of [DeepD3](https://github.com/ankilab/DeepD3). For cells it is one of [Cellpose](https://github.com/MouseLand/cellpose) 3, made with
 `tools/cellpose/export_model.py`, with its `.pth` beside it. The networks that come with Cellpose were trained with images under CC-BY-NC, so neither they nor those that
 are trained further from them are in this repository.
 
@@ -324,7 +355,7 @@ are trained further from them are in this repository.
 no license. With [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html), about 3 GB on Windows:
 
 ```
-micromamba create -n quests -c conda-forge --override-channels python=3.11 "deeplabcut>=3.0" cellpose=3.1 "pytorch=2.5.*=cuda126*" onnx onnxruntime h5py timm
+micromamba create -n quests -c conda-forge --override-channels python=3.11 deeplabcut=3.0.3 cellpose=3.1.1.3 "pytorch=2.5.1=cuda126*" onnx=1.18 onnxruntime h5py timm opencv=4.12.0 jasper=4.2.8
 micromamba run -n quests python tools/quests/trainer.py <shared folder>
 ```
 
@@ -356,12 +387,12 @@ All networks on a computer are in the folder `models` of pyRIS. Copy a network t
 
 | In `models` | What it is |
 |---|---|
-| `spines/`, `cells/` | networks of your own, used as long as the shared folder has none for this game. If there are several `.onnx` files, the last by name counts, so name them by date, as the training does (`2026-12-25_083200.onnx`). Folders in there are not looked at |
+| `spines/`, `cells/` | networks of your own, used as long as the shared folder has none for this game. For spines one comes with pyRIS (`dendrites_and_spines.onnx`), which is used only if there is no other. If there are several `.onnx` files, the last by name counts, so name them by date, as the training does (`2026-12-25_083200.onnx`). Folders in there are not looked at |
 | `behaviour/` | those of the [behaviour camera](behaviour-camera.md#networks-that-come-with-pyris), to choose from in its window: two come with pyRIS, and those that were trained with clicked images are put there |
 | `widefield/` | the network that places the [ready-made grid over the cortex](widefield.md#auto-rois). It comes with pyRIS |
 | `from_quests/` | copies of the newest ones in the shared folder. pyRIS makes and deletes them, so put nothing there |
 
-Git leaves out all but the three that come with pyRIS: networks of the lab do not belong into this repository.
+Git leaves out all but the four that come with pyRIS: networks of the lab do not belong into this repository.
 
 ## Quests of your own
 

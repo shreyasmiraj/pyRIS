@@ -17,9 +17,10 @@ refuses to guess: the device then stays "not found", with the missing setting in
       images or a few more at the end, and the galvo at rest in the second before the shutter opens
 - [ ] The first image of a file belongs to the first movement of the galvo in the auxiliary file: a flash of light that the images and the auxiliary recorder both see
 - [x] Resonant scanner: 12 kHz. The card test counted 12018 periods and 24038 lines per second (2026-12-23)
-- [ ] Imaging laser: a Mai Tai eHP DS (lab wiki). It is controlled by a laptop of its own, over remote desktop, so it is most likely on no COM port
-      of this PC. Then pyRIS cannot set it here (`imaging_laser.com_port`); to be decided
-- [ ] Laser power: rotation stage with half-wave plate (`hardware.power: waveplate`) or Pockels cell (`pockels-cell`)
+- [x] Imaging laser: a Mai Tai eHP DS (lab wiki), controlled by a laptop of its own. Decided (2026-12-29): pyRIS does not control it. Its wavelength is
+      entered in Settings, *Recording* (`hardware.imaging_laser: laser-by-hand`), and the panel has a button for the shutter of the microscope, during Live, and after a question also without a scan
+- [x] Laser power: an AllMotion rotation stage on COM4, by the settings file of Iris (`com_ch.rot_stage`, `D_allMotionRotStage.vi`), not a Pockels cell. pyRIS turns
+      it in steps as Iris does (`hardware.power: waveplate-by-steps`). Half- or quarter-wave plate: makes no difference to pyRIS, which finds its places by the light
 - [ ] Opto laser: its answer to `*IDN?` has to contain 637 (`devices/obis-637.yaml`), and its TTL input has to be in use
 - [x] Opto laser: no scan head, it lights the whole field (2026-12-24)
 - [x] Opto trigger: stays where it is, on the board of the auxiliary computer (`hardware.opto_from: aux`, 2026-12-24): `Dev2/ao3` of
@@ -69,10 +70,11 @@ refuses to guess: the device then stays "not found", with the missing setting in
       auxiliary program gives its opto signal on Dev2/ao3
 - [ ] Piezo: compare the steady movement with *Stand still at each layer* (`acquisition.piezo_movement: steps`) on the setup: vibration and distortion of
       the image, and the last 150 lines of the last layer. Then decide whether the steps stay in pyRIS
-- [ ] **MCM5000: the control box sends on the same serial line as this PC** (confirmed 2026-12-24). Two that send at once garble each other's
-      commands, which have no checksum. pyRIS therefore does not open the stage (`stage.shared_line: true`), and the lab's present program
-      must not be used together with the box either. Needed: a switch or a small filter device that lets only one of them send, first measured
-      which pins the box uses and whether it needs the controller's answers. Then `shared_line: false`
+- [ ] **MCM5000: the control box and this PC can both move the stage.** They do not share one RS232 line, as was written here before: the PC is
+      connected with a USB cable (2026-12-29). What the controller does if both send at once is not known, and the commands have no checksum. pyRIS
+      therefore does not open the stage (`stage.shared_line: true`), and the lab's present program must not be used together with the box either. To be
+      found out before `shared_line: false`: what happens if both send, and where the cable in the socket *Control Box* of the
+      MCM5000 leads. This was seen on photos of one MCM5000, and which rig it belongs to is not noted: look whether the one here is connected in the same way
 - [ ] MCM5000: motors 1, 2, 3 are x, y and z (counts and steps from Iris, entered in `stage.axes`). To be measured: direction and
       allowed travel (`min`, `max`; without them the stage is not opened), with Settings, *Stage x, y, rotation* and *Stage z*, *Measure by moving it by hand*. Iris has `stage.z.invert` True. Try the direction of z first,
       with small steps and nothing under the objective. Iris also knows motor 4 (rotation) and 5 (coarse z): are they on this rig?
@@ -86,9 +88,12 @@ refuses to guess: the device then stays "not found", with the missing setting in
 - [ ] MCM5000: how fast do x, y and fine z go when pyRIS or Iris orders a move of a few mm? pyRIS counts on less than about 6 mm/s to notice a new zero in time (Thorlabs' program sets 5.8 mm/s)
 - [ ] MCM5000, with the objective far away from everything: set a new zero at the controller while an axis moves. Does it go on, or stop?
 - [ ] Rotation: which way does the number grow, and do 10 degrees arrive as 10 degrees?
-- [ ] Rotation stage: counts per degree and the angle with the least light (`power.zero_deg`). Iris uses neither: it moves by counts from
-      where the plate is. When it starts and finds no valid position, it calls the present one 200000 (`/1z200000R`), so the zero is most
-      likely lost when the controller was off. Then `power.zero_deg` would be wrong, and with it the power: pyRIS has to notice this
+- [ ] Wave plate, first with the shutter closed: one step of 100 counts forwards and back, typed for this. Does the counter follow by 100? Then one of 5000, as in the
+      lab's tables of the laser power. Then its checklist (page Devices, *Try untested devices*)
+- [ ] Wave plate: can it turn all the way round, or does a cable or a stop end it? *Measure* turns it forwards by more than a whole wave of the light, on rig 2 about
+      230000 counts, further than the lab's tables go (160000 to 255000)
+- [ ] Wave plate: *Measure* on the Laser power page with the power meter, which finds the places with the least and the most light. Turn it to little light by hand before
+- [ ] Wave plate, its controller off and on again: does pyRIS say that the places do not hold any more? By Iris the counter is then at 0, and Iris sets it to 200000
 - [ ] Power at the sample: measure it on the Laser power page. Without it the program can only show and limit percent, not mW. The limit
       is 75 mW for now (`power.max_power_mw`)
 - [ ] Power meter: a Thorlabs PM100D, most likely with the sensor S121C. Read the name on the sensor: `power_meter.sensor_max_mw` is 500 mW for

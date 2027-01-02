@@ -1,4 +1,4 @@
-"""Moving the stage with pyRIS is locked at first, because the control box shares its serial line: one lock for all that moves it."""
+"""Moving the stage with pyRIS is locked at first, because the control box can move it too: one lock for all that moves it."""
 
 import pytest
 import yaml
@@ -66,6 +66,9 @@ def test_window_locks_and_unlocks(tmp_path, monkeypatch):
             p.update_state()
         w.show_page("Acquire")
         app.processEvents()
+        w.view_btns["Viewer"].setChecked(True)
+        w.place.more.setChecked(True)
+        app.processEvents()
         for p in (w.stage, w.psf.stage):
             assert not p.fold.caret.isChecked() and p.fold.content.isHidden() and p.fold.toolTip() == LOCKED
             assert all(not b.isEnabled() and b.toolTip() == LOCKED for b in (*p.buttons, p.step, p.turn, p.back))
@@ -91,7 +94,7 @@ def test_window_locks_and_unlocks(tmp_path, monkeypatch):
         assert not tick.isChecked()
         tick.setChecked(True)
         s.apply()
-        assert len(asked) == 1 and "RS232" in asked[0] and not tick.isChecked() and not file.exists() and "_pending" not in e.cfg
+        assert len(asked) == 1 and "both send at the same time is not known" in asked[0] and not tick.isChecked() and not file.exists() and "_pending" not in e.cfg
         answer(QtWidgets.QMessageBox.ButtonRole.AcceptRole)
         tick.setChecked(True)
         s.apply()

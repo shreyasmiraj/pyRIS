@@ -108,6 +108,8 @@ class Scanner(Device):
     def go(self) -> None:
         """After the digitizer has started: gives the clock, if neither of the two has one of its own."""
 
+    is_open: bool | None = None  # its shutter, as pyRIS has switched it last. None: not known
+
     def set_shutter(self, is_open: bool) -> None:
         raise NotImplementedError
 
@@ -279,6 +281,7 @@ class ImagingLaser(Device):
 
     SHUTTER_S = 5.0  # it has moved by then
     talks = True
+    typed = False  # True: the user types its wavelength, and status() has none until then
     network = False  # it is reached over the network, not at a serial port
 
     @staticmethod
@@ -363,6 +366,7 @@ class Power(Device):
     ARRIVE_S = 15.0  # after this it is stuck: the slowest plate needs about 5 s
     ASTRAY = 1.0  # degrees of the plate, or % of an attenuator: farther from where it rested, something has moved it. It has arrived within 0.2
     light_while_opening = False
+    by_steps = False  # it knows no percentage before its two marks are set (plate.py)
     least_percent = 0.0  # it cannot give less light than this, except none
     with_mirrors = False  # a voltage of a board says how much light there is, so it can be played together with the mirrors (power.timed)
 
@@ -464,13 +468,16 @@ class Power(Device):
         try:
             if self.connected:
                 self._tell(second=0)
-                self.set_percent(0.0)
+                self.leave()
         finally:
             super().close()
 
+    def leave(self) -> None:
+        self.set_percent(0.0)
 
-LOCKED = ("Moving the stage with pyRIS is locked: use only the physical controller. Both send on the same RS232 line. "
-          "To allow it: Settings, Stage.")
+
+LOCKED = ("Moving the stage with pyRIS is locked: use only the physical controller. What happens if both send at once is not "
+          "known. Allow it: Program settings, Stage.")
 
 
 NOT_TAKEN = "Nobody has pressed Take control yet."  # at the start
@@ -558,7 +565,7 @@ class Stage(Device):
     is not read any more. Both are dangerous, so it is stopped at once and `critical` is set (_check_moves). The same if it gives no position at all on its way, and
     if it moves without an order while it is moved from here (_moves_by_itself). While the control box has it, every movement is one of a person.
 
-    While something else may send on the same serial line (stage.shared_line is not false), the stage is locked: `released` from the start,
+    While something else may send to the controller too (stage.shared_line is not false), the stage is locked: `released` from the start,
     and take() is refused. A driver of a real stage then does not open it at all.
 
     Drivers implement _move, position and _stop; _beyond and _busy where the controller goes past a target. All methods but check() are called in the
@@ -613,7 +620,7 @@ class Stage(Device):
     def _new_zero(self, at) -> str:
         """What a place outside of the allowed travel means, in words; empty if there is none."""
         return " ".join(f"The controller now says {at[a]:,.0f} for {a.replace('_', ' ')}, outside of its allowed travel {self._travel(a)[0]:,.0f} to "
-                        f"{self._travel(a)[1]:,.0f}. If nobody moved it there, the controller has a new zero: measure the travel again (Settings, "
+                        f"{self._travel(a)[1]:,.0f}. If nobody moved it there, the controller has a new zero: measure the travel again (Program settings, "
                         "Stage), and do not use places that were saved before." for a in self._outside(at, self._travel))
 
     def read(self) -> dict:
@@ -967,7 +974,7 @@ def most_one_photon(cfg: dict) -> float:
     """The limit for such light. Nobody can choose it but the user: the one for two photons is far too high for it."""
     most = cfg["power"].get("max_one_photon_mw")
     if most is None:
-        raise ValueError("Enter the highest power at the sample for one-photon excitation first (Settings, Imaging laser): the usual limit is meant for two photons, "
+        raise ValueError("Enter the highest power at the sample for one-photon excitation first (Program settings, Imaging laser): the usual limit is meant for two photons, "
                          "and far too much here (power.max_one_photon_mw).")
     return float(most)
 

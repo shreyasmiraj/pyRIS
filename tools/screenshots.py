@@ -422,6 +422,9 @@ def modes(p: Program) -> None:
     w.request_btn.click()
     until(lambda: w.request_btn.window_.report is not None, "the request")
     p.shot("request", w.request_btn.window_)
+    w.request_btn.window_.choice[1].click()
+    until(lambda: w.request_btn.window_.report is not None, "the issue")
+    p.shot("request_issue", w.request_btn.window_)
     w.request_btn.window_.close()
 
     # a folder of its own for each camera
@@ -645,7 +648,7 @@ class TwoPhoton:
         until(lambda: w.mouse._work is None and self.engine.mouse.mouse, "the folder of the mouse")
         w.laser.shutter.click()
         w.laser.power._box.setValue(15)
-        w.laser.pmts[0][0].click()  # both: their channels are recorded
+        w.laser.all_pmts.click()
 
     def go(self, **place) -> None:
         self.engine.go(place)
@@ -685,6 +688,8 @@ class TwoPhoton:
 
     def page(self, name: str) -> None:
         self.w.show_page(name)
+        if name == "Acquire":
+            self.w.view_btns["Viewer"].setChecked(True)
         pump(0.6)
 
     def shot(self, name: str, widget=None) -> None:
@@ -723,7 +728,10 @@ def twophoton_images(shots: Path) -> None:
         pump(1)
         p.shot("twophoton_live_one_not_recorded")
         w.save_boxes["ch610"].click()
+        w.place.more.setChecked(True)
+        pump(0.5)
         p.shot("twophoton_stage_panel", w.stage)
+        w.place.more.setChecked(False)
         e.cfg["display"]["flip_x"] = True  # as with Apply in the settings, but kept nowhere
         w._update_flip()
         pump(1)
@@ -747,6 +755,10 @@ def twophoton_images(shots: Path) -> None:
         w._stop()
         p.idle()
         w.scan_box.layers.setValue(1)
+        for name in w.system.names:
+            w.show_settings(name)
+            p.shot("twophoton_system_" + name.lower().replace(" ", "_"))
+        w.view_btns["Viewer"].setChecked(True)
         p.page("Optics")
         for i, name in enumerate(("twophoton_optics", None, "twophoton_ray_diagram", "twophoton_spectrum_explorer")):
             if name:
@@ -1598,6 +1610,7 @@ def stim(shots: Path) -> None:
     from pyris.gui.auxrec.window import AuxRecWindow
     cfg = load_config(ROOT / "rigs" / "rig4-2p-aux" / "rig.yaml")
     cfg.update(_simulate=True, _path=str(WORK / "stim.yaml"), save_folder=str(WORK / "stim"), test_stack_id_folder=str(WORK / "stim_ids"))
+    cfg["hardware"]["sound_out"] = "simulated"  # the setup itself has no sound card
     cfg["simulation"].update(first_s=60)
     w = AuxRecWindow(AuxRecEngine(cfg))
     w.show()
@@ -1929,7 +1942,7 @@ def twophoton(shots: Path) -> None:
 
         # a z series with a series at each depth, power and gain following the depth
         p.page("Acquire")
-        w.acq.types["time_z"].click()
+        w.acq.set_type("time_z")
         w.acq._set_here("start")
         p.go(z_fine=230.0)
         w.acq._set_here("stop")
@@ -1952,7 +1965,7 @@ def twophoton(shots: Path) -> None:
         p.shot("twophoton_playback_z_series")
         p.page("Acquire")
 
-        w.acq.types["time"].click()
+        w.acq.set_type("time")
         w.acq.duration.setValue(60)
         p.go(z_fine=150.0)
         p.page("Stim")
@@ -1976,6 +1989,7 @@ def twophoton(shots: Path) -> None:
         w, e = p.w, p.engine
         p.live(1)
         w.locations.load(reference)
+        w.place.more.setChecked(True)
         for button in (w.find.calibrate, w.find.measure):
             until(button.isEnabled, "the button")
             button.click()
@@ -2165,7 +2179,7 @@ def twophoton_viewer(shots: Path) -> None:
         p.shot("twophoton_cells_found")
         first = view._rec.base
         p.page("Acquire")
-        w.acq.types["z"].click()
+        w.acq.set_type("z")
         w.acq._set_here("start")
         p.go(z_fine=p.engine.position()["z_fine"] + 40)
         w.acq._set_here("stop")

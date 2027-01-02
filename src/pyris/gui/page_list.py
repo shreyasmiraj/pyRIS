@@ -57,6 +57,16 @@ class _Entry(QtWidgets.QStyledItemDelegate):
         painter.restore()
 
 
+class _Soon(QtWidgets.QProxyStyle):
+    """Help at the mouse without the usual wait of 0.7 s. Only for the page list, where it is the name of an icon: as the style of all widgets it would be asked
+    from Python for each of them, and windows would open more slowly."""
+
+    WAIT_MS = 150
+
+    def styleHint(self, hint, option=None, widget=None, returned=None):
+        return self.WAIT_MS if hint == QtWidgets.QStyle.StyleHint.SH_ToolTip_WakeUpDelay else super().styleHint(hint, option, widget, returned)
+
+
 class _Pages(QtWidgets.QListWidget):
     """A right click is for the menu (detach.py); it does not open the page. An entry can be dragged to another place within its
     group. This is done here and not by Qt's drag and drop, which runs an event loop of its own while the mouse is down: the window goes on
@@ -67,6 +77,9 @@ class _Pages(QtWidgets.QListWidget):
     def __init__(self):
         super().__init__()
         self.setItemDelegate(_Entry(self))
+        self._soon = _Soon("Fusion")
+        self._soon.setParent(self)
+        self.viewport().setStyle(self._soon)  # it is asked for the help at the mouse; the list itself draws the entries
         self._from = None  # (where the mouse went down, the entry there)
         self._dragged = False
 
@@ -120,10 +133,11 @@ class PageList(QtWidgets.QFrame):
     opened = QtCore.Signal(int)  # number in PAGES of the page that was chosen
     ordered = QtCore.Signal(list)  # the order that the user has chosen, empty: the usual one
 
-    def __init__(self, pages, icons, names_shown: bool, order=()):
+    def __init__(self, pages, icons, names_shown: bool, order=(), titles=None):
+        """titles: of pages that this window calls by another name."""
         super().__init__()
         set_kind(self, "panel")
-        self.pages = tuple(pages)
+        self.pages, self.titles = tuple(pages), titles or {}
         self.wanted = in_order(self.pages, wanted=order)  # of all pages, as if none was locked
         self.list = _Pages()
         self.list.setAccessibleName("Pages")
@@ -131,11 +145,12 @@ class PageList(QtWidgets.QFrame):
         self.list.setIconSize(QtCore.QSize(20, 20))
         self.list.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.icons, self.items = dict(zip(self.pages, icons)), {}
+        self._hidden: dict[str, set[str]] = {}  # page: why it is not in the list
         self.locked: dict[str, str] = {}  # page: why it cannot be opened
         for page in self.wanted:
-            item = self.items[page] = QtWidgets.QListWidgetItem(theme.page_icon(self.icons[page]), page_title(page))
+            item = self.items[page] = QtWidgets.QListWidgetItem(theme.page_icon(self.icons[page]), self.title(page))
             item.setData(QtCore.Qt.ItemDataRole.UserRole, page)
-            item.setData(QtCore.Qt.ItemDataRole.AccessibleTextRole, page_title(page))
+            item.setData(QtCore.Qt.ItemDataRole.AccessibleTextRole, self.title(page))
             self.list.addItem(item)
         self.room = QtWidgets.QListWidgetItem()  # between the pages and those at the lower border: no page
         self.room.setFlags(QtCore.Qt.ItemFlag.NoItemFlags)
@@ -171,16 +186,22 @@ class PageList(QtWidgets.QFrame):
         if self.room.sizeHint() != size:
             self.room.setSizeHint(size)
 
-    def hide_page(self, page: str, hidden: bool) -> None:
-        """For what this setup does not have."""
-        self.items[page].setHidden(hidden)
-        self._push_down()
+    def hide_page(self, page: str, hidden: bool, why: str) -> None:
+        """For what this setup does not have, or not on this computer. why: whose reason it is; the page is shown when nobody has one any more."""
+        reasons = self._hidden.setdefault(page, set())
+        (reasons.add if hidden else reasons.discard)(why)
+        if self.items[page].isHidden() != bool(reasons):
+            self.items[page].setHidden(bool(reasons))
+            self._push_down()
 
     def _switch(self, on):
         self.show_names(on)
         self.switched.emit(on)
 
     # ------------------------------------------------------------------ which page, and in which order
+    def title(self, page: str) -> str:
+        return self.titles.get(page) or page_title(page)
+
     def item(self, page: str) -> QtWidgets.QListWidgetItem:
         return self.items[page]
 
@@ -208,7 +229,7 @@ class PageList(QtWidgets.QFrame):
         self._arrange()
 
     def _describe(self, page: str) -> None:
-        item, title, why = self.items[page], page_title(page), self.locked.get(page)
+        item, title, why = self.items[page], self.title(page), self.locked.get(page)
         item.setText(title if self.names_shown else "")
         item.setToolTip(f"{title}. {why}" if why else "" if self.names_shown else title)
         item.setData(QtCore.Qt.ItemDataRole.AccessibleDescriptionRole, why or "")
