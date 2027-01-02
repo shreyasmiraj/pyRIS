@@ -316,7 +316,8 @@ python tools/quests/trainer.py <shared folder> --begin spines DeepD3_32F.h5
 python tools/quests/trainer.py <shared folder> --begin cells cells.onnx
 ```
 
-For spines that is a network of [DeepD3](https://github.com/ankilab/DeepD3). For cells it is one of [Cellpose](https://github.com/MouseLand/cellpose) 3, made with
+For spines that is a network of [DeepD3](https://github.com/ankilab/DeepD3), for example [`DeepD3_32F.h5`](https://doi.org/10.5281/zenodo.7590705). The one that comes
+with pyRIS is for the proposals and the 3D view; a training cannot begin from it. For cells it is one of [Cellpose](https://github.com/MouseLand/cellpose) 3, made with
 `tools/cellpose/export_model.py`, with its `.pth` beside it. The networks that come with Cellpose were trained with images under CC-BY-NC, so neither they nor those that
 are trained further from them are in this repository.
 
@@ -356,12 +357,12 @@ All networks on a computer are in the folder `models` of pyRIS. Copy a network t
 
 | In `models` | What it is |
 |---|---|
-| `spines/`, `cells/` | networks of your own, used as long as the shared folder has none for this game. If there are several `.onnx` files, the last by name counts, so name them by date, as the training does (`2026-12-25_083200.onnx`). Folders in there are not looked at |
+| `spines/`, `cells/` | networks of your own, used as long as the shared folder has none for this game. For spines one comes with pyRIS (`dendrites_and_spines.onnx`), which is used only if there is no other. If there are several `.onnx` files, the last by name counts, so name them by date, as the training does (`2026-12-25_083200.onnx`). Folders in there are not looked at |
 | `behaviour/` | those of the [behaviour camera](behaviour-camera.md#networks-that-come-with-pyris), to choose from in its window: two come with pyRIS, and those that were trained with clicked images are put there |
 | `widefield/` | the network that places the [ready-made grid over the cortex](widefield.md#auto-rois). It comes with pyRIS |
 | `from_quests/` | copies of the newest ones in the shared folder. pyRIS makes and deletes them, so put nothing there |
 
-Git leaves out all but the three that come with pyRIS: networks of the lab do not belong into this repository.
+Git leaves out all but the four that come with pyRIS: networks of the lab do not belong into this repository.
 
 ## Quests of your own
 

@@ -1904,6 +1904,10 @@ that thread for the first z series, and the 3D window when it is first opened: s
   dendrites also one trained with z series of the lab. A second look is learned for one network and lies in its .onnx file (`metadata_props`), so it is copied, used and taken back
   with it. The network still decides where a spine may be: only marks of at least 0.3 are looked at again, once each, and only those with the size of a spine and a dendrite beside them.
   It is asked about a piece of 64 × 64 pixels around the mark. Pieces of 128 × 128 told spines no better (82 against 81 of 100 pairs, 312 marks) and took 3.4 times as long.
+- *The network that comes with pyRIS* (`models/spines/dendrites_and_spines.onnx`, 35 MB; a wish of the lab, 2026-12-30): the 3D view and *Spine by me* work without a file of one's own. It is the public
+  `DeepD3_32F` (CC BY 4.0) for the spines, joined (`network.Joined`) with a network for the dendrites that the lab trained further from it, and a second look from 636 answers. The file holds weights, no images,
+  names or dates of recordings. Weights of 1000 numbers and more are kept with 16 bit, 35 MB in place of 69: in a made-up stack the same 48 spines, the probability of each within 0.0002, and single voxels of dendrites at most 4 of
+  255 off. `networks.of_pyris` gives it only if neither the shared folder nor `models/spines/` has another one.
 - The 3D view (`reconstruct.py`, a process of its own) takes over what the check has found, or does it first. The process is ended when a recording begins,
   not only held: some of its steps take seconds and gigabytes. Afterwards it goes on with the step that it was at. Results are not saved meanwhile either.
 - **Chosen dendrites** (`engine/twophoton/dendrite.py`, `Plan.ways`): a second job with a folder of its own cuts them out of the images of the first one, so both stay and nothing is read

@@ -7,7 +7,7 @@ Everything is shown, or some dendrites: they are chosen by clicks along them in 
 them out of the images that are there. So it takes a second or two.
 
 First come the images. Then dendrites and spines are looked for by themselves, if that is ticked and there is a network: the one that was chosen, or
-the newest one that was trained with the answers of the page Quests.
+the newest one that was trained with the answers of the page Quests, or, as long as there is none, the one that comes with pyRIS.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from ...engine import profiles
 from ...engine.config import resolve_path, rig_name
 from ...engine.files import record_folder
 from ...engine.formats import stem_of
+from ...engine.quests import networks
 from ...engine.quests.newest import Newest
 from ...engine.twophoton import corrected, dendrite, headset, reconstruct, render, secondlook, sharpen, solid, spines, stackcheck, zlayout
 from ...engine.twophoton.hologram import Look
@@ -1075,7 +1076,8 @@ class StackWindow(QtWidgets.QWidget):
 
     def _network_chosen(self):
         """The size of a pixel comes with the file. Loading a large network takes a second or more, so it is done in a thread."""
-        self.network.setPlaceholderText("The newest one of Quests" if self.newest.file else "DeepD3 network (.onnx)")
+        newest = self.newest.file
+        self.network.setPlaceholderText("DeepD3 network (.onnx)" if not newest else "The one that comes with pyRIS" if newest == networks.of_pyris("spines") else "The newest one of Quests")
         path = self._path()
         if path == self._asked or not path or self.waits():
             return

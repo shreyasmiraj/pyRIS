@@ -12,6 +12,10 @@ data/
 /models/widefield/*
 !/models/widefield/cortex_grid.onnx
 !/models/widefield/LICENSE-timm.txt
+!/models/spines/
+/models/spines/*
+!/models/spines/dendrites_and_spines.onnx
+!/models/spines/LICENSE-deepd3.txt
 /logs/
 __pycache__/
 *.pyc
