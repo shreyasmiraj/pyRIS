@@ -61,6 +61,7 @@ SAY_S = 5.0  # between two reports of how far it is
 STOP_S = 0.5  # within this time a training is ended when a recording begins
 BOTH_S = 1.0  # until it is clear which of two computers has a training that both want
 LOAD_S = 60.0  # the site of a public network may say nothing for so long
+LOAD_TRIES, LOAD_AGAIN_S = 4, 30.0  # Zenodo refuses at times, with "too many requests", because computers in a cloud share an address
 SILENT_S = 1800.0  # a computer that has said nothing for so long has given up
 NEEDED = {"spines": ("torch", "onnx", "onnxruntime"), "cells": ("torch", "onnx", "onnxruntime", "cellpose"), "pose": ("torch", "onnx", "onnxruntime", "deeplabcut"),
           "choice": ("torch", "onnx", "onnxruntime", "timm"), "place": ("torch", "onnx", "onnxruntime", "timm")}
@@ -323,18 +324,24 @@ def in_words(game: str, result: dict) -> str:
 
 def load(public: networks.Public, place: Path) -> Path:
     """The file of a public network, in this folder. SystemExit: why not."""
-    file, seen = place / f"{public.name}.h5", hashlib.md5(usedforsecurity=False)
+    file = place / f"{public.name}.h5"
     tell(f"{public.name} is loaded from {public.of}")
-    try:
-        with urllib.request.urlopen(public.url, timeout=LOAD_S) as answer, file.open("wb") as out:
-            while part := answer.read(1 << 20):
-                seen.update(part)
-                out.write(part)
-    except OSError as error:
-        raise SystemExit(f"{public.name} could not be loaded from {public.of}: {error}") from None
-    if seen.hexdigest() != public.md5:
-        raise SystemExit(f"{public.name} did not arrive as its makers have published it. Try it once more.")
-    return file
+    for left in reversed(range(LOAD_TRIES)):
+        seen = hashlib.md5(usedforsecurity=False)
+        try:
+            with urllib.request.urlopen(public.url, timeout=LOAD_S) as answer, file.open("wb") as out:
+                while part := answer.read(1 << 20):
+                    seen.update(part)
+                    out.write(part)
+            if seen.hexdigest() == public.md5:
+                return file
+            why = "it did not arrive as its makers have published it"
+        except OSError as error:
+            why = str(error)
+        if left:
+            tell(f"{why}. Once more in {LOAD_AGAIN_S:g} s")
+            time.sleep(LOAD_AGAIN_S)
+    raise SystemExit(f"{public.name} could not be loaded from {public.of}: {why}")
 
 
 def begin(folder: Path, game: str, file: Path, **about) -> None:

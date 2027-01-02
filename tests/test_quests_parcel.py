@@ -401,6 +401,9 @@ def test_what_is_loaded_is_what_was_published(tmp_path, trainer, monkeypatch):
     (tmp_path / "there.h5").write_bytes(b"network" * 1000)
     public = networks.Public("DeepD3_32F", "DeepD3", "free", (tmp_path / "there.h5").as_uri(), hashlib.md5(b"network" * 1000, usedforsecurity=False).hexdigest())
     (tmp_path / "here").mkdir()
+    said = []
+    monkeypatch.setattr(trainer, "tell", said.append)
+    monkeypatch.setattr(trainer, "LOAD_AGAIN_S", 0)
     assert trainer.load(public, tmp_path / "here").read_bytes() == b"network" * 1000
     (tmp_path / "there.h5").write_bytes(b"network" * 999)
     with pytest.raises(SystemExit, match="did not arrive"):
@@ -408,6 +411,9 @@ def test_what_is_loaded_is_what_was_published(tmp_path, trainer, monkeypatch):
     (tmp_path / "there.h5").unlink()
     with pytest.raises(SystemExit, match="could not be loaded"):
         trainer.load(public, tmp_path / "here")
+    said.clear()
+    monkeypatch.setattr(trainer.time, "sleep", lambda s: (tmp_path / "there.h5").write_bytes(b"network" * 1000))  # the site answers again
+    assert trainer.load(public, tmp_path / "here").is_file() and len(said) == 2
     assert all(n.licence and (n.url.startswith("https://") and len(n.md5) == 32 or not n.url) for n in networks.PUBLIC.values())
 
 
