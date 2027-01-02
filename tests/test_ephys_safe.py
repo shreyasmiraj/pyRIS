@@ -101,8 +101,8 @@ def test_closing_waits_for_a_slow_disk(make, tmp_path, taken, monkeypatch):  # n
     slow.set()
     until(lambda: any("The disk is slower than the data" in t for t in words(e)))
     until(lambda: e.now.get("seconds", 0) > 0.7)
-    monkeypatch.setattr(EphysEngine, "STUCK_S", 1.0)  # it takes longer than that altogether
-    assert e.shutdown().failed == []
+    monkeypatch.setattr(EphysEngine, "STUCK_S", 5.0)  # longer than a computer of GitHub pauses: with 1 s it once counted as stuck
+    assert [f"{item.name}: {item.text}" for item in e.shutdown().failed] == []
     assert e.recordings[0]["base"] == "S1-T1" and same(tmp_path, taken) > 30000
 
 
