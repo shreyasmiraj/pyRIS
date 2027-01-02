@@ -31,7 +31,10 @@ def why_locked(elsewhere: dict) -> tuple[dict, str]:
 
 
 def no_sound(cfg: dict, stim) -> bool:
-    """Nothing for the view of the sound: this setup has no sound card, and nobody has made a module there. A program that is only tried out has a simulated card."""
+    """Nothing for the view of the sound: this setup has no sound card, and nobody has made a module there. A program that is only tried out has a simulated card.
+    Only where the setup says so (display.sound_without_card: false), because a module of one's own for a stimulus is made in that view."""
+    if (cfg.get("display") or {}).get("sound_without_card", True):
+        return False
     card = cfg["hardware"].get("sound_out", drivers.NONE)
     none = card == drivers.NONE or card == drivers.SIMULATED and not cfg.get("_simulate") and bool((cfg.get("rig") or {}).get("ready"))
     return none and not any(m.sensory and key.startswith(PREFIX) for key, m in stim.modules.items())

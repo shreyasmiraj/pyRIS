@@ -992,7 +992,7 @@ after a restart because devices are opened at start.
   right of the image (`ImagePanel(vertical_lut=True)`), so that a low panel keeps its height for the image.
   The histogram shows all possible values (counts 0 to 65,535, two-photon -4,000 to 32,767, ΔF/F 0 to 3, behaviour camera 0 to 255), or with the zoom
   button the part around the limits. Its bins are fixed, so that the curve does not jump from frame to frame.
-- The live images of the two-photon (`ScanPanel.PLAIN`) have a plain strip instead: a histogram 46 px high, below it the values of black and white, and *Auto*, which goes from the
+- With `display.plain_contrast` the live images of the two-photon (`PlainScanPanel`) have a plain strip instead: a histogram 46 px high, below it the values of black and white, and *Auto*, which goes from the
   darkest to the brightest pixel (issue #850), so that a few very bright pixels show that a PMT is on. Everything else about the limits is as below.
 - "Auto contrast": 0.5 and 99.8 percentile of the image, averaged over about 0.5 s; the image always has these limits. Those drawn in the
   histogram stay until they are off by more than 8 % of its present axis, then they glide there (`_Follower` in `gui/image_panel.py`).

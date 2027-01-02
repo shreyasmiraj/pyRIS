@@ -16,6 +16,9 @@ hardware:
   sound_out: none  # no sound card: TODO.md
   opto: true  # the line of the opto laser of rig4-2p is on this computer
 
+display:
+  sound_without_card: false  # no view for sounds and own modules on the page Sensory stimuli, because there is no sound card. Without this line it is there
+
 vr_controller_file: data/vr_controller.json  # of the VR controller (vrcontrol/rig.yaml), which runs on this computer from the same folder
 vr_stimulus_file: data/vr_stimulus.json  # of the virtual reality (vr/rig.yaml), on this computer too: for the .vrd files
 

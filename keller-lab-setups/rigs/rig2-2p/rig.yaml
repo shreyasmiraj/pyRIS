@@ -35,6 +35,7 @@ scan:
 
 display:
   channel_colors: {ch525: grey, ch610: grey}  # live images start in grey, as this lab wants it. Without this line: the colour of the wavelength, green and red
+  plain_contrast: true  # below the live images only the two limits, and Auto to the brightest pixel, as this lab wants it. Without this line: with gamma, as in the other windows
 
 drift:
   offered: false  # no correction of the drift between rounds at several locations

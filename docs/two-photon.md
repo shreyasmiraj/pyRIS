@@ -28,9 +28,9 @@ The first page has two parts. The two buttons at its upper right change between 
 - *Light:* whether the shutter is open, laser power, one button for all PMTs, and their gains.
 - *Next recording:* mouse ID, kind, duration, piezo layers, and which layer is shown.
 - *Place:* x, y, z, the way to a saved location, *Save here*, and *Stop stage* where pyRIS may move the stage. *Stage and locations* opens everything else about the stage beside the images.
-- *The images,* each with its colour scale below it: the histogram, the values that are black and white, *Auto* and *Full range*.
-  *Auto* goes from the darkest to the brightest pixel, so one or two very bright pixels make the image dark. This shows at once that the PMTs are on. Without its tick the limits stay
-  where they are, which helps to see a faint haze.
+- *The images,* each with its [contrast](window.md#images-and-contrast) below it. With Program settings, *Display*, *Plain contrast below the live images*, there are only a low histogram, the values that
+  are black and white, *Auto* and *Full range*. *Auto* then goes from the darkest to the brightest pixel, so one or two very bright pixels make the image dark. This shows at once that the
+  PMTs are on. Without its tick the limits stay where they are, which helps to see a faint haze. Off at first; rig2-2p and rig4-2p have it on.
 - *Traces* of the ROIs. *Hide traces* gives their room to the images.
 
 **Settings:** what is chosen before, in one list. They apply at once.

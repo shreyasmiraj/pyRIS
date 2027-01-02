@@ -76,7 +76,6 @@ def clock(seconds: float) -> str:
 class ScanPanel(ImagePanel):
     """One channel. live: (frame, region) that came last; the reference image can be shown in its place."""
 
-    PLAIN = True
     live = None
     registered = None  # the image that is drawn in its place, with the lines of the flyback, if they are registered
     _whole = None  # that frame with the lines of the flyback, its region, and how many lines these are
@@ -147,6 +146,12 @@ class ScanPanel(ImagePanel):
         self.live = self._whole = self.registered = None
         if shown:
             self.clear_frame()
+
+
+class PlainScanPanel(ScanPanel):
+    """display.plain_contrast"""
+
+    PLAIN = True
 
 
 class TwoPhotonWindow(BaseWindow):
@@ -240,7 +245,7 @@ class TwoPhotonWindow(BaseWindow):
         middle.addWidget(images, 1)
         self.middle, self.image_box = middle, images
         for k, suffix in enumerate(engine.channels):
-            p = ScanPanel(pmt_name(self.cfg, k), full, kind="int16")
+            p = (PlainScanPanel if self.cfg["display"]["plain_contrast"] else ScanPanel)(pmt_name(self.cfg, k), full, kind="int16")
             p.set_channel(suffix, theme.channel_color(self.cfg, suffix))
             p.color_chosen.connect(self._color_chosen)
             p.offer_flyback(int(self.cfg["scan"]["flyback_lines"]))  # off at every start

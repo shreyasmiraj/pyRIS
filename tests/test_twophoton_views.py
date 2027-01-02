@@ -93,6 +93,32 @@ def test_auto_goes_to_the_brightest_pixel_and_its_limits_stay_when_it_is_off(win
     assert p.levels() == (0, 32767) and p.black.text() == "Black 0" and p.white.text() == "White 32,767"
 
 
+def test_without_the_setting_the_usual_contrast_with_gamma(tmp_path):
+    from labstyle import apply_style
+    from pyris.gui.twophoton.window import TwoPhotonWindow
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    apply_style(app)
+    cfg = make(tmp_path, rig="rig4-2p")
+    assert cfg["display"]["plain_contrast"]  # the choice of this lab
+    cfg["display"]["plain_contrast"] = False
+    e = TwoPhotonEngine(cfg)
+    e.wait_ready()
+    w = TwoPhotonWindow(e)
+    try:
+        w.show()
+        app.processEvents()
+        p = w.panels[0]
+        assert not p.PLAIN and p.auto.text() == "Auto contrast" and p.curve.isVisible() and p.zoom_btn.isVisible()
+        p.set_gamma(0.5)
+        assert p.curve.gamma == 0.5
+        w.show_settings("Detectors")
+        assert p.color_btn.isVisible()  # the colour is chosen there in both cases
+    finally:
+        w._may_close = True
+        w.close()
+        app.processEvents()
+
+
 def test_place_and_what_can_be_hidden(window):
     w, e = window, window.engine
     assert not w.stage.isVisible() and w.place.saved.count() == 0 and not w.place.go.isEnabled()

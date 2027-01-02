@@ -120,8 +120,8 @@ Setups are grouped by room. A setup has one **Main** machine, which starts the r
 start window asks for the room, the setup and which of its machines this is.
 
 The modules of a setup are *Imaging*, *Electrophysiology*, *Stimulation*, *VR controller*, *Behaviour*, *Training* and *Auxiliary recorder*. *VR controller* is a view of the page *Sensory stimuli*, beside the sound, which goes with *Stimulation*, and the air puff, which goes with *Training*. Each is on one machine only,
-and only that machine has its page; *Settings, Computers* says which machine has what. A setup without a device for a page does not show it either, for example the sound without a
-sound card. *Data viewer*, *Recordings*,
+and only that machine has its page; *Settings, Computers* says which machine has what. A setup without a device for a page does not show it either. *Sound and
+own modules* stays without a sound card, because own modules are made there; `display: {sound_without_card: false}` in the `rig.yaml` takes it away. *Data viewer*, *Recordings*,
 *Channels*, *Devices* and *Settings* can be opened on every machine. *Quests* and *Optics* need no device, so every machine of a setup can have them: they are switched on or
 off for each machine in *Settings, Pages*. On an Aux computer, *Optics* has the filters and dyes of the setup from the files on that computer (not those in a user profile of the Main),
 and does not show what is lit at the moment. `rig.room`, `rig.setup` and `rig.machines` in the `rig.yaml` of the Main say which machine has which

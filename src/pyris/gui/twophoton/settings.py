@@ -489,7 +489,7 @@ def sections(cfg: dict) -> list[tuple]:
               tip="A resonant scanner is slower near the ends of the lines, so the pixels are narrower there")]),
         ("Storage", ("storage",), LIVE, [
             *(file_limit(longer="A longer recording goes on in a new file with its own stack ID. Between two files of a time series the scan stops: about 2 s without images.")
-              if cfg["scanner"]["restart_for_each_file"] else file_limit()), *record_nwb(cfg, ".bin and .ini"),
+              if cfg["scanner"]["restart_for_each_file"] else file_limit()), record_nwb(".bin and .ini"),
             F(("storage", "max_lost_percent"), "Stop at the next file if more frames than this were lost", "float", lo=0,
               hi=100, suffix=" %"),
             F(("storage", "save_details"), "Save all details of each recording in a file beside the movies (_acq.json)", "bool",
@@ -502,6 +502,9 @@ def sections(cfg: dict) -> list[tuple]:
             F(("display", "session_details"), "Session details and notes", "bool",
               tip="Shows fields for experimenter, project, experiment, state and notes. Off: the user profile is the experimenter. They are saved "
                   "only in the _acq.json (Storage)"),
+            F(("display", "plain_contrast"), "Plain contrast below the live images (after a restart)", "bool",
+              tip="A low histogram with the values of black and white, and Auto from the darkest to the brightest pixel, so that a few bright pixels show that a "
+                  "PMT is on. Off: as in the other windows, with the gamma curve, and Auto leaves out the few darkest and brightest pixels"),
             F(("display", "playback_after_recording"), "Open the data viewer when a recording has ended", "bool"),
             F(("display", "live_during_recording"), "Update the images while recording (display copies only)", "bool"),
             F(("display", "live_rate_hz"), "Live images while recording, at most", "int", lo=1, hi=30, suffix=" per second")]),

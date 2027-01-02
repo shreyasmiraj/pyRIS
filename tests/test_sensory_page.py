@@ -5,7 +5,7 @@ from PySide6 import QtWidgets
 from test_all_pages import opened  # noqa: F401
 
 from pyris.engine.stim.modules import MODULES
-from pyris.gui.sensory_page import NO_CARD, no_sound
+from pyris.gui.sensory_page import no_sound
 
 
 @pytest.fixture(autouse=True)
@@ -85,7 +85,7 @@ def test_the_pulses_of_the_other_page_are_drawn_too(opened):  # noqa: F811
 
 
 @pytest.mark.parametrize("name, page_locked, views", [
-    ("rig1-wf-2c", True, (True, True, True)), ("rig1-wf-2c-aux", False, (False, False, False)), ("rig8-fiber", True, (True, True, True)), ("rig4-2p-aux", False, (False, True, False))])
+    ("rig1-wf-2c", True, (True, True, True)), ("rig1-wf-2c-aux", False, (False, False, False)), ("rig8-fiber", False, (True, False, True)), ("rig4-2p-aux", False, (False, True, False))])
 def test_it_is_open_where_one_of_its_views_is(opened, name, page_locked, views):  # noqa: F811
     w = opened(name)
     assert ("VR" in w.page_list.locked) == page_locked
@@ -101,9 +101,10 @@ def test_sound_is_shown_where_there_is_a_card_or_a_module_of_the_user():
     stim, own = (SimpleNamespace(modules={"sound": MODULES["sound"], **more}) for more in ({}, {"own_1": SimpleNamespace(sensory=True)}))
 
     def cfg(card, ready=True, simulate=False):
-        return {"hardware": {"sound_out": card}, "rig": {"ready": ready}, "_simulate": simulate}
-    assert no_sound(cfg("none"), stim) and no_sound(cfg("simulated"), stim) and no_sound({"hardware": {}}, stim)
+        return {"hardware": {"sound_out": card}, "rig": {"ready": ready}, "_simulate": simulate, "display": {"sound_without_card": False}}
+    assert no_sound(cfg("none"), stim) and no_sound(cfg("simulated"), stim) and no_sound({"hardware": {}, "display": {"sound_without_card": False}}, stim)
     assert not no_sound(cfg("ni"), stim) and not no_sound(cfg("none"), own)
+    assert not no_sound({**cfg("none"), "display": {}}, stim)  # usual: an own module is made in this view, for which no card is needed
     assert not no_sound(cfg("simulated", simulate=True), stim) and not no_sound(cfg("simulated", ready=False), stim)  # only tried out
 
 
@@ -143,7 +144,7 @@ def test_the_air_puff_is_the_one_of_the_page_training(opened):  # noqa: F811
 def test_on_a_single_computer_the_recorder_gives_the_sound(opened):  # noqa: F811
     w = opened("rig1-wf-optostim")
     recorder = w.auxrec.guest
-    assert recorder is not None and w.sensory.sound.stim is recorder.engine.stim and w.sensory.locked == {0: "", 1: NO_CARD, 2: ""}
+    assert recorder is not None and w.sensory.sound.stim is recorder.engine.stim and not any(w.sensory.locked.values())
     shown(w)
     w.sensory.show_view(2)
     assert w.sensory.puff.page.events is recorder.engine.events

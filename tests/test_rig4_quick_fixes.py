@@ -90,16 +90,16 @@ def test_help_of_the_lab_when_its_server_cannot_be_reached(monkeypatch):
     assert server.help_for(r"\\server\share\ids") == ""
 
 
-def test_the_choices_for_nwb_are_hidden_unless_they_are_on():
+def test_the_choices_for_nwb_are_there_also_while_they_are_off():
     pytest.importorskip("PySide6")
     from PySide6 import QtWidgets
 
-    from pyris.gui.settings_page import nwb_file, record_nwb
+    from pyris.gui.settings_page import default_sections, nwb_file
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     cfg = copy.deepcopy(load_config(rigs.rigs()["rig1-wf-2c"].path, session=False))
-    assert nwb_file(cfg) == [] == record_nwb(cfg, ".wid")
-    cfg["nwb"] = cfg["storage"]["record_nwb"] = True
-    assert len(nwb_file(cfg)) == 1 == len(record_nwb(cfg, ".wid"))
+    assert not cfg["nwb"] and not cfg["storage"]["record_nwb"]
+    assert [f.path for f in nwb_file(cfg)] == [("nwb",)]
+    assert any(getattr(f, "path", None) == ("storage", "record_nwb") for s in default_sections(cfg) if isinstance(s[3], list) for f in s[3])
 
 
 def test_what_computes_a_lot_is_not_called_by_the_clock():
