@@ -1,5 +1,6 @@
 """The answers of the Quests in a zip for a training on another computer, and the networks back (engine/quests/parcel.py)."""
 
+import hashlib
 import io
 import json
 import os
@@ -372,6 +373,50 @@ def test_a_first_network_can_be_named_there(lab, tmp_path, trainer, monkeypatch)
     assert begun == [("cells-nuclei", "first")] and not (tmp_path / "a_networks.zip").exists()
 
 
+@pytest.mark.parametrize("arrives", (True, False))
+def test_a_public_network_is_taken_if_there_is_none(lab, tmp_path, trainer, monkeypatch, arrives):
+    """Without it only the quests that need it are left out."""
+    own.write(lab, own.Quest("cells-nuclei", "Nuclei", images="x"), new=True)
+    own.write(lab, own.Quest("choice-dark", "Dark?", choices=("no", "yes"), images="x"), new=True)
+    for game in ("cells-nuclei", "choice-dark"):
+        answer(lab, game, "northlab-1", "S1", "Anna")
+    parcel.pack_answers(lab, tmp_path / "a.zip", ["cells-nuclei", "choice-dark"], **NEVER)
+
+    def exported(command, **_):
+        assert command[2] == "cyto3"
+        for end in (".onnx", ".pth"):
+            Path(command[-1]).with_suffix(end).write_bytes(b"network")
+        return SimpleNamespace(returncode=0 if arrives else 1)
+    begun, said = [], []
+    monkeypatch.setattr(trainer.subprocess, "run", exported)
+    monkeypatch.setattr(trainer, "tell", said.append)
+    monkeypatch.setattr(trainer, "missing", lambda game: [])
+    monkeypatch.setattr(trainer, "card", lambda: ("Card 1", ""))
+    monkeypatch.setattr(trainer.Trainer, "train", lambda self, game, answered: begun.append(game) or self._now.discard(game) or True)
+    assert trainer.train_zip(tmp_path / "a.zip", tmp_path / "work", public=True) == (0 if arrives else 1), said
+    assert set(begun) == ({"cells-nuclei", "choice-dark"} if arrives else {"choice-dark"}) and any("CC-BY-NC" in words for words in said)
+
+
+def test_what_is_loaded_is_what_was_published(tmp_path, trainer, monkeypatch):
+    (tmp_path / "there.h5").write_bytes(b"network" * 1000)
+    public = networks.Public("DeepD3_32F", "DeepD3", "free", (tmp_path / "there.h5").as_uri(), hashlib.md5(b"network" * 1000, usedforsecurity=False).hexdigest())
+    (tmp_path / "here").mkdir()
+    said = []
+    monkeypatch.setattr(trainer, "tell", said.append)
+    monkeypatch.setattr(trainer, "LOAD_AGAIN_S", 0)
+    assert trainer.load(public, tmp_path / "here").read_bytes() == b"network" * 1000
+    (tmp_path / "there.h5").write_bytes(b"network" * 999)
+    with pytest.raises(SystemExit, match="did not arrive"):
+        trainer.load(public, tmp_path / "here")
+    (tmp_path / "there.h5").unlink()
+    with pytest.raises(SystemExit, match="could not be loaded"):
+        trainer.load(public, tmp_path / "here")
+    said.clear()
+    monkeypatch.setattr(trainer.time, "sleep", lambda s: (tmp_path / "there.h5").write_bytes(b"network" * 1000))  # the site answers again
+    assert trainer.load(public, tmp_path / "here").is_file() and len(said) == 2
+    assert all(n.licence and (n.url.startswith("https://") and len(n.md5) == 32 or not n.url) for n in networks.PUBLIC.values())
+
+
 # ---------------------------------------------------------------------- Google Colab
 def steps():
     notebook = json.loads((ROOT / training.NOTEBOOK).read_text(encoding="utf-8"))
@@ -441,6 +486,10 @@ def test_the_notebook_trains_what_is_in_the_zip(lab, tmp_path, monkeypatch, wher
     out = (drive if where == "Google Drive" else here) / "quests_answers_networks.zip"
     assert down == [str(out)]
     parcel.unpack(out, lab, **NEVER)
+    program = known["TRAINER"]  # as in a zip of a pyRIS from before
+    program.write_text(program.read_text(encoding="utf-8").replace('"--public"', '"--other"').replace("a.public", "False"), encoding="utf-8")
+    exec(three.replace("ALLOW_CODE = False", "ALLOW_CODE = True"), known)
+    assert not known["FAILED"]
     assert networks.newest(lab, "choice-bright")[1]["answers"] == 200
 
 

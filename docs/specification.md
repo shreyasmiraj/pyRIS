@@ -2302,7 +2302,9 @@ to use it: `quests.md`.
   *Google Colab* (`tools/quests/train_on_colab.ipynb`; a wish of the lab, 2026-12-28: any quest, one zip, no graphics card at the lab). A zip with answers also has the programs of the version that wrote it,
   so nothing else has to be fetched there and the versions fit. pyRIS leaves them out when it opens a zip, and only runs its own. The notebook has as little as possible in it: it asks for the zip, installs
   the same packages as *Install* (tested), all from conda-forge, and starts `trainer.py`. The zip for the way back is written anew after each quest, because Google may end the session at any time.
-  A lab without a graphics card has no programs to choose the first network with, so that can be named there too (`--begin`); one that nobody has trained further does not come back.
+  A lab without a graphics card has no programs to choose the first network with. So the notebook
+  takes a public one by itself where the zip has none (`--public`, `networks.PUBLIC`; a wish of the lab, 2026-12-30), loaded from its makers, because that of Cellpose may not come with pyRIS (CC-BY-NC). The one of DeepD3 is
+  compared with the checksum on its page. Its licence is said each time. A first network that nobody has trained further does not come back.
 - **Label a folder** (`choice.label`; a wish of the lab, 2026-12-28): the same kind of process, with the newest network of a quest. The table is written beside its place and moved there when it is
   complete: half a table would look like a whole one. Only for *Choose an answer*; points and outlines have their own ways to be used.
 - **Place a template** (`template.py`, `placing.py`, `tools/quests/train_place.py`; a wish of the lab, 2026-12-28, for ROIs on widefield images). Where it lies are five numbers, `[a.re, a.im, b.re, b.im, mirrored]`:

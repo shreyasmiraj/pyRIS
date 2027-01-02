@@ -18,6 +18,7 @@ import json
 import math
 import re
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..savefile import write_bytes
@@ -33,6 +34,23 @@ COPIES = MODELS / "from_quests"  # of those in the shared folder: <game>/<when>.
 KEPT = 2  # copies of each game: the last but one may still be in use
 WITH_PYRIS = {"pose": (MODELS / "behaviour" / "pupil.onnx", MODELS / "behaviour" / "mouse_from_the_side.onnx"),
               "spines": (MODELS / "spines" / "dendrites_and_spines.onnx",)}  # used until there is a better one
+
+
+@dataclass(frozen=True)
+class Public:
+    """A network that others have published, with which a training can begin. It is loaded from them, because it does not come with pyRIS."""
+    name: str  # for --begin of tools/quests/trainer.py
+    of: str
+    licence: str
+    url: str = ""  # without it, the package of its maker loads it
+    md5: str = ""  # as its page says it
+
+
+PUBLIC = {  # {kind of quest: the one that is taken if there is none}
+    "spines": Public("DeepD3_32F", "DeepD3 (35 MB, from Zenodo)", "CC-BY 4.0: name DeepD3 (doi 10.5281/zenodo.7590705) if you use it",
+                     "https://zenodo.org/api/records/7590705/files/DeepD3_32F.h5/content", "6948f8529bd36c7811e990f5bbc41ca9"),
+    "cells": Public("cyto3", "Cellpose", "CC-BY-NC: neither it nor what is trained from it is for commercial use"),
+}
 
 
 def _read(file: Path) -> dict:

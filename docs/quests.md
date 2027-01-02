@@ -270,8 +270,8 @@ For a lab without a graphics card. The answers go to another computer as one zip
 - **Large zip, or many quests:** put the zip into your Google Drive and choose *Google Drive* in step 1 of the notebook. Write into *IN_DRIVE* where it is: the zip, under any name, or its folder. Then each network is kept there as soon as it is trained, also if Google ends the
   session. A training that was cut off begins anew.
 - **Not all quests:** write the names of the folders of those you want into *ONLY* in step 3, for example `pose choice-posture`.
-- **Cells and other outlines without a network yet:** tick *CYTO3* in step 3. The training then begins with the one of Cellpose, which was trained with images under CC-BY-NC, so the new network is not
-  for commercial use either. For spines, put a network of DeepD3 (`.h5`) into the files of the session, and write its name into *SPINES*.
+- **Spines, cells or other outlines without a network yet:** the notebook downloads a [public one](#the-networks-learn) to begin with, and says which. The one for cells, and what is trained from it, is not
+  for commercial use. To begin with none of them, take the tick away from *PUBLIC_NETWORKS* in step 3. For another first network, choose it in pyRIS, on the page *Training*, before you export.
 - **Your own `train()`:** tick *ALLOW_CODE*. Packages that it needs besides go into *MORE* in step 2, by their names in conda-forge.
 - If the button opens nothing, open `tools/quests/train_on_colab.ipynb` of pyRIS in Colab: *File*, *Upload notebook*.
 
@@ -289,7 +289,7 @@ It needs Linux or Windows with an NVIDIA graphics card, about 20 GB on the disk,
    micromamba run -n quests python programs/pyRIS/tools/quests/trainer.py quests_answers.zip
    ```
 
-   It trains each quest once, and writes the networks that became clearly better into `quests_answers_networks.zip`. `--games spines` trains only this one, and `--begin cells cyto3` names a first network. No screen, no setup and no installed pyRIS is needed.
+   It trains each quest once, and writes the networks that became clearly better into `quests_answers_networks.zip`. `--games spines` trains only this one, and `--public` downloads a first network for spines and cells if the zip has none. No screen, no setup and no installed pyRIS is needed.
 4. **Download** that zip.
 5. **At the lab:** **Import zip**.
 
@@ -334,12 +334,20 @@ It looks into the folder every minute. It trains a network as soon as 100 images
 **The first network.** Body parts need none. Spines and cells are trained further from a network that is there already, which is put into the folder once:
 
 ```
-python tools/quests/trainer.py <shared folder> --begin spines DeepD3_32F.h5
-python tools/quests/trainer.py <shared folder> --begin cells cells.onnx
+python tools/quests/trainer.py <shared folder> --begin spines DeepD3_32F
+python tools/quests/trainer.py <shared folder> --begin cells cyto3
 ```
 
-For spines that is a network of [DeepD3](https://github.com/ankilab/DeepD3), for example [`DeepD3_32F.h5`](https://doi.org/10.5281/zenodo.7590705). The one that comes
-with pyRIS is for the proposals and the 3D view; a training cannot begin from it. For cells it is one of [Cellpose](https://github.com/MouseLand/cellpose) 3, made with
+These two are public, and are downloaded from their makers. On the page *Training* the button **Download** does the same as long as there is no network, and **Choose the first network** takes a file of yours.
+
+| | From | Licence |
+|---|---|---|
+| `DeepD3_32F`, spines | [Zenodo](https://zenodo.org/records/7590705), 35 MB | CC-BY 4.0: name DeepD3 if you use it |
+| `cyto3`, cells and other outlines | the site of Cellpose | CC-BY-NC: neither it nor what is trained from it is for commercial use |
+
+The network for spines that comes with pyRIS is for the proposals and the 3D view; a training cannot begin from it.
+
+A file of yours can be named in their place. For spines that is a network of [DeepD3](https://github.com/ankilab/DeepD3). For cells it is one of [Cellpose](https://github.com/MouseLand/cellpose) 3, made with
 `tools/cellpose/export_model.py`, with its `.pth` beside it. The networks that come with Cellpose were trained with images under CC-BY-NC, so neither they nor those that
 are trained further from them are in this repository.
 
