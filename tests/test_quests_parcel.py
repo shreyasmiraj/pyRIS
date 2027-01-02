@@ -487,7 +487,7 @@ def test_the_notebook_trains_what_is_in_the_zip(lab, tmp_path, monkeypatch, wher
     assert down == [str(out)]
     parcel.unpack(out, lab, **NEVER)
     program = known["TRAINER"]  # as in a zip of a pyRIS from before
-    program.write_text(program.read_text(encoding="utf-8").replace('"--public"', '"--other"'), encoding="utf-8")
+    program.write_text(program.read_text(encoding="utf-8").replace('"--public"', '"--other"').replace("a.public", "False"), encoding="utf-8")
     exec(three.replace("ALLOW_CODE = False", "ALLOW_CODE = True"), known)
     assert not known["FAILED"]
     assert networks.newest(lab, "choice-bright")[1]["answers"] == 200
