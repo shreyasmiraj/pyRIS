@@ -486,6 +486,10 @@ def test_the_notebook_trains_what_is_in_the_zip(lab, tmp_path, monkeypatch, wher
     out = (drive if where == "Google Drive" else here) / "quests_answers_networks.zip"
     assert down == [str(out)]
     parcel.unpack(out, lab, **NEVER)
+    program = known["TRAINER"]  # as in a zip of a pyRIS from before
+    program.write_text(program.read_text(encoding="utf-8").replace('"--public"', '"--other"'), encoding="utf-8")
+    exec(three.replace("ALLOW_CODE = False", "ALLOW_CODE = True"), known)
+    assert not known["FAILED"]
     assert networks.newest(lab, "choice-bright")[1]["answers"] == 200
 
 
