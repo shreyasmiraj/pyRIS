@@ -94,13 +94,15 @@ def private_settings(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def only_the_networks_of_pyris(tmp_path_factory):
-    """No test uses the lab's networks, which may be in models/ of this computer. Gives the folder that is used instead."""
+    """No test uses the lab's networks, which may be in models/ of this computer. Gives the folder that is used instead. That for spines takes seconds for
+    each z series, so only the tests of itself use it (tests/test_twophoton_stack3d.py)."""
     from pyris.engine.behaviour import settings
     from pyris.engine.quests import networks
     folder = tmp_path_factory.mktemp("models")
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(networks, "MODELS", folder)
         patch.setattr(networks, "COPIES", folder / "from_quests")
+        patch.setattr(networks, "WITH_PYRIS", {game: files for game, files in networks.WITH_PYRIS.items() if game != "spines"})
         patch.setattr(settings, "FOLDER", folder / "behaviour")
         yield folder
 

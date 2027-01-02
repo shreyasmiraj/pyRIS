@@ -164,7 +164,8 @@ class Desk:
             return f"Proposals by the network of {network[1].get('at') or 'the lab'}"
         if own := networks.at_hand(self.networks_here, self.game):
             return f"Proposals by the network {own.stem} on this computer"
-        return "Proposals by the networks that come with pyRIS" if networks.WITH_PYRIS.get(self.game) else "No network yet: nothing is proposed"
+        ready = networks.WITH_PYRIS.get(self.game, ())
+        return f"Proposals by the network{'s that come' if len(ready) > 1 else ' that comes'} with pyRIS" if ready else "No network yet: nothing is proposed"
 
     def shares(self) -> dict:
         with self._lock:
