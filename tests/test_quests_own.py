@@ -575,6 +575,19 @@ def test_the_button_labels_a_folder(labels, tmp_path, images, monkeypatch):
     assert len(rows(table)) == 32 and "32 images (left: 16, right: 16)" in t.labelled[2] and not page.own.labelled.isHidden()
 
 
+def test_it_counts_as_busy_before_its_program_runs(labels, tmp_path, images, monkeypatch):
+    t, _, seen = labels
+    real, at_start = training.Program, []
+
+    def program(command, say, env=None):
+        at_start.append((t.busy, t.game))
+        return real([sys.executable, "-c", "print('done')"], say, env)
+    monkeypatch.setattr(training, "Program", program)
+    t.label("choice-side", images, 1, tmp_path / "t.csv")
+    seen(lambda: t.labelled[1:] == ("ok", "done"))
+    assert at_start == [("label", "choice-side")] and not t.busy
+
+
 def test_labelling_gives_way_and_can_be_stopped(labels, tmp_path, images, monkeypatch):
     t, _, seen = labels
     slow, real, table = "import sys, time; open(sys.argv[1] + '.part', 'w').close(); time.sleep(60)", training.Program, tmp_path / "t.csv"
